@@ -250,11 +250,13 @@ export function TransactionForm({
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {categories.map((category) => (
-              <SelectItem key={category._id} value={category._id}>
-                {category.name}
-              </SelectItem>
-            ))}
+            {categories
+              .filter((category) => category.type === type)
+              .map((category) => (
+                <SelectItem key={category._id} value={category._id}>
+                  {category.name}
+                </SelectItem>
+              ))}
           </SelectContent>
         </Select>
         {!isLoadingCategories && categories.length === 0 && (
