@@ -35,6 +35,15 @@ interface WeeklySummary {
   income: number
   expense: number
   netCashFlow: number
+  categories?: {
+    categoryId: mongoose.Types.ObjectId
+    amount: number
+  }[]
+}
+
+interface CategorySummary {
+  categoryId: mongoose.Types.ObjectId
+  amount: number
 }
 
 type SummaryPeriod = "week" | "month"
@@ -67,6 +76,7 @@ function normalizeWeeklySummary(
         income: summary?.income ?? 0,
         expense: summary?.expense ?? 0,
         netCashFlow: summary?.netCashFlow ?? 0,
+        categories: summary?.categories ?? [],
       }
     }
   )
@@ -93,6 +103,7 @@ function normalizeMonthlySummary(
     income: number
     expense: number
     netCashFlow: number
+    categories?: CategorySummary[]
   }> = []
 ) {
   const summaryByMonth = new Map(
@@ -123,6 +134,7 @@ function normalizeMonthlySummary(
         income: summary?.income ?? 0,
         expense: summary?.expense ?? 0,
         netCashFlow: summary?.netCashFlow ?? 0,
+        categories: summary?.categories ?? [],
       }
     }
   )
@@ -207,6 +219,42 @@ async function getRangeCashFlowSummary(
     },
   ])
 
+  const categoryResults = await Transaction.aggregate<{
+    _id: string | number
+    categories: CategorySummary[]
+  }>([
+    {
+      $match: {
+        user: userId,
+        type: "debit",
+        date: { $gte: startDate, $lt: getNextDay(endDate) },
+      },
+    },
+    {
+      $group: {
+        _id: {
+          period: groupId,
+          categoryId: "$category",
+        },
+        amount: { $sum: "$amount" },
+      },
+    },
+    {
+      $group: {
+        _id: "$_id.period",
+        categories: {
+          $push: {
+            categoryId: "$_id.categoryId",
+            amount: "$amount",
+          },
+        },
+      },
+    },
+  ])
+  const categoriesByPeriod = new Map(
+    categoryResults.map((result) => [String(result._id), result.categories])
+  )
+
   const summary =
     period === "month"
       ? normalizeMonthlySummary(
@@ -217,6 +265,7 @@ async function getRangeCashFlowSummary(
             income,
             expense,
             netCashFlow,
+            categories: categoriesByPeriod.get(String(_id)) ?? [],
           }))
         )
       : normalizeWeeklySummary(
@@ -227,12 +276,14 @@ async function getRangeCashFlowSummary(
             income,
             expense,
             netCashFlow,
+            categories: categoriesByPeriod.get(String(_id)) ?? [],
           }))
-        ).map(({ label, income, expense, netCashFlow }) => ({
+        ).map(({ label, income, expense, netCashFlow, categories }) => ({
           label,
           income,
           expense,
           netCashFlow,
+          categories,
         }))
 
   return { period, summary }
@@ -273,11 +324,12 @@ const getMetrics = asyncHandler(async (req, res) => {
         startAt,
         endAt,
         metric?.weeklySummary
-      ).map(({ label, income, expense, netCashFlow }) => ({
+      ).map(({ label, income, expense, netCashFlow, categories }) => ({
         label,
         income,
         expense,
         netCashFlow,
+        categories,
       }))
 
       return res.status(200).json(

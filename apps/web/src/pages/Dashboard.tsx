@@ -6,7 +6,7 @@ import {
   PiggyBank,
   Download,
 } from "lucide-react"
-import { MOCK_BUDGET_SNAPSHOT, MOCK_CATEGORY_SPENDING } from "@/data/mock-data"
+import { MOCK_BUDGET_SNAPSHOT } from "@/data/mock-data"
 import { Button } from "@workspace/ui/components/button"
 import { ButtonGroup } from "@workspace/ui/components/button-group"
 import { Card, CardContent } from "@workspace/ui/components/card"
@@ -15,6 +15,7 @@ import { formatCurrency } from "@/lib/currency"
 import { apiRequest } from "@/api/client"
 import { TRANSACTIONS_CHANGED_EVENT } from "@/lib/transactions"
 import type { Transaction } from "@/types/finance"
+import { useCategories } from "@/hooks/use-categories"
 
 import { MetricCard } from "../components/finance/MetricCard"
 import { IncomeExpenseChart } from "../components/dashboard/IncomeExpenseChart"
@@ -30,6 +31,10 @@ interface DashboardMetrics {
   income: number
   expense: number
   netCashFlow: number
+  categories: {
+    categoryId: string
+    amount: number
+  }[]
   totalBalance: number
   cashFlowSummary: {
     period: "week" | "month"
@@ -38,12 +43,17 @@ interface DashboardMetrics {
       income: number
       expense: number
       netCashFlow: number
+      categories: {
+        categoryId: string
+        amount: number
+      }[]
     }[]
   }
 }
 
 export function Dashboard() {
   const { user, currency } = useAuth()
+  const { data: categories = [] } = useCategories()
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
   const [isLoadingTransactions, setIsLoadingTransactions] = React.useState(true)
   const [metrics, setMetrics] = React.useState<DashboardMetrics | null>(null)
@@ -197,6 +207,36 @@ export function Dashboard() {
         0
       ) / cashFlowSummary.summary.length
     : 0
+  const categorySpending = React.useMemo(() => {
+    const spending = new Map<string, number>()
+
+    for (const summary of cashFlowSummary.summary) {
+      for (const category of summary.categories) {
+        spending.set(
+          category.categoryId,
+          (spending.get(category.categoryId) ?? 0) + category.amount
+        )
+      }
+    }
+
+    const total = [...spending.values()].reduce(
+      (sum, amount) => sum + amount,
+      0
+    )
+    const colors = ["bg-primary", "bg-success", "bg-warning", "bg-info"]
+
+    return [...spending.entries()]
+      .map(([categoryId, amount], index) => {
+        const category = categories.find((item) => item._id === categoryId)
+        return {
+          name: category?.name ?? "Unknown category",
+          amount,
+          percentage: total ? Math.round((amount / total) * 100) : 0,
+          colorClass: colors[index % colors.length],
+        }
+      })
+      .sort((first, second) => second.amount - first.amount)
+  }, [categories, cashFlowSummary.summary])
 
   return (
     <div className="flex flex-col gap-6">
@@ -301,42 +341,42 @@ export function Dashboard() {
             isLoading={isLoadingMetrics}
           />
           <RecentTransactions
-            transactions={
-              isLoadingTransactions ? [] : transactions
-            }
+            transactions={isLoadingTransactions ? [] : transactions}
           />
         </div>
 
         {/* RIGHT COLUMN */}
-        { <div className="space-y-gutter lg:col-span-5">
-          <SpendingByCategory categories={MOCK_CATEGORY_SPENDING} />
-          <BudgetSnapshot snapshot={MOCK_BUDGET_SNAPSHOT} />
+        {
+          <div className="space-y-gutter lg:col-span-5">
+            <SpendingByCategory categories={categorySpending} />
+            <BudgetSnapshot snapshot={MOCK_BUDGET_SNAPSHOT} />
 
-          <Card className="gap-0 rounded-lg border border-border bg-muted p-5 shadow-sm ring-0">
-            <CardContent className="flex items-center justify-between gap-3 p-0">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-primary">
-                  <Download className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="label-md font-semibold text-foreground">
-                    Export Tax & Ledger Report
+            <Card className="gap-0 rounded-lg border border-border bg-muted p-5 shadow-sm ring-0">
+              <CardContent className="flex items-center justify-between gap-3 p-0">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-primary">
+                    <Download className="h-5 w-5" />
                   </div>
-                  <div className="body-sm text-muted-foreground">
-                    Download verified CSV / PDF statements
+                  <div>
+                    <div className="label-md font-semibold text-foreground">
+                      Export Tax & Ledger Report
+                    </div>
+                    <div className="body-sm text-muted-foreground">
+                      Download verified CSV / PDF statements
+                    </div>
                   </div>
                 </div>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-lg border-border bg-card px-3 label-md font-medium text-foreground transition-colors hover:bg-secondary"
-              >
-                Export
-              </Button>
-            </CardContent>
-          </Card>
-        </div> }
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 rounded-lg border-border bg-card px-3 label-md font-medium text-foreground transition-colors hover:bg-secondary"
+                >
+                  Export
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        }
       </div>
     </div>
   )

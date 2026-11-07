@@ -98,6 +98,72 @@ export async function updateMetric(
                             netCashFlow: {
                               $add: ["$$summary.netCashFlow", income - expense],
                             },
+                            categories: {
+                              $let: {
+                                vars: {
+                                  categories: {
+                                    $ifNull: ["$$summary.categories", []],
+                                  },
+                                },
+                                in: {
+                                  $cond: [
+                                    {
+                                      $in: [
+                                        transaction.category,
+                                        "$$categories.categoryId",
+                                      ],
+                                    },
+                                    {
+                                      $filter: {
+                                        input: {
+                                          $map: {
+                                            input: "$$categories",
+                                            as: "category",
+                                            in: {
+                                              $cond: [
+                                                {
+                                                  $eq: [
+                                                    "$$category.categoryId",
+                                                    transaction.category,
+                                                  ],
+                                                },
+                                                {
+                                                  categoryId:
+                                                    "$$category.categoryId",
+                                                  amount: {
+                                                    $add: [
+                                                      "$$category.amount",
+                                                      expense,
+                                                    ],
+                                                  },
+                                                },
+                                                "$$category",
+                                              ],
+                                            },
+                                          },
+                                        },
+                                        as: "category",
+                                        cond: { $gt: ["$$category.amount", 0] },
+                                      },
+                                    },
+                                    multiplier > 0 && expense > 0
+                                      ? {
+                                          $concatArrays: [
+                                            "$$categories",
+                                            [
+                                              {
+                                                categoryId:
+                                                  transaction.category,
+                                                amount: expense,
+                                              },
+                                            ],
+                                          ],
+                                        }
+                                      : "$$categories",
+                                  ],
+                                },
+                              },
+                            },
                           },
                           "$$summary",
                         ],
@@ -114,6 +180,15 @@ export async function updateMetric(
                               income,
                               expense,
                               netCashFlow: income - expense,
+                              categories:
+                                expense > 0
+                                  ? [
+                                      {
+                                        categoryId: transaction.category,
+                                        amount: expense,
+                                      },
+                                    ]
+                                  : [],
                             },
                           ],
                         ],
@@ -147,57 +222,112 @@ export async function calculateMetricForMonth(
   const nextMonth = new Date(
     Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)
   )
-  const weeklyResults = await Transaction.aggregate<{
-    _id: number
-    income: number
-    expense: number
-    netCashFlow: number
-  }>([
-    {
-      $match: {
-        user: userId,
-        date: { $gte: month, $lt: nextMonth },
+  const [weeklyResults, categoryResults] = await Promise.all([
+    Transaction.aggregate<{
+      _id: number
+      income: number
+      expense: number
+      netCashFlow: number
+    }>([
+      {
+        $match: {
+          user: userId,
+          date: { $gte: month, $lt: nextMonth },
+        },
       },
-    },
-    {
-      $addFields: {
-        week: {
-          $add: [
-            {
-              $floor: {
-                $divide: [{ $subtract: ["$date", month] }, 86_400_000 * 7],
+      {
+        $addFields: {
+          week: {
+            $add: [
+              {
+                $floor: {
+                  $divide: [{ $subtract: ["$date", month] }, 86_400_000 * 7],
+                },
               },
-            },
-            1,
-          ],
-        },
-      },
-    },
-    {
-      $group: {
-        _id: "$week",
-        income: {
-          $sum: {
-            $cond: [{ $eq: ["$type", "credit"] }, "$amount", 0],
-          },
-        },
-        expense: {
-          $sum: {
-            $cond: [{ $eq: ["$type", "debit"] }, "$amount", 0],
-          },
-        },
-        netCashFlow: {
-          $sum: {
-            $cond: [
-              { $eq: ["$type", "credit"] },
-              "$amount",
-              { $multiply: ["$amount", -1] },
+              1,
             ],
           },
         },
       },
-    },
+      {
+        $group: {
+          _id: "$week",
+          income: {
+            $sum: {
+              $cond: [{ $eq: ["$type", "credit"] }, "$amount", 0],
+            },
+          },
+          expense: {
+            $sum: {
+              $cond: [{ $eq: ["$type", "debit"] }, "$amount", 0],
+            },
+          },
+          netCashFlow: {
+            $sum: {
+              $cond: [
+                { $eq: ["$type", "credit"] },
+                "$amount",
+                { $multiply: ["$amount", -1] },
+              ],
+            },
+          },
+        },
+      },
+    ]),
+    Transaction.aggregate<{
+      _id: number
+      categories: {
+        categoryId: mongoose.Types.ObjectId
+        amount: number
+      }[]
+    }>([
+      {
+        $match: {
+          user: userId,
+          type: "debit",
+          date: { $gte: month, $lt: nextMonth },
+        },
+      },
+      {
+        $addFields: {
+          week: {
+            $add: [
+              {
+                $floor: {
+                  $divide: [{ $subtract: ["$date", month] }, 86_400_000 * 7],
+                },
+              },
+              1,
+            ],
+          },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            week: "$week",
+            categoryId: "$category",
+          },
+          amount: { $sum: "$amount" },
+        },
+      },
+      {
+        $group: {
+          _id: "$_id.week",
+          categories: {
+            $push: {
+              categoryId: "$_id.categoryId",
+              amount: "$amount",
+            },
+          },
+        },
+      },
+    ]),
   ])
+
+  const categoriesByWeek = new Map(
+    categoryResults.map((result) => [result._id, result.categories])
+  )
 
   const weeklySummary = weeklyResults.map(
     ({ _id: week, income, expense, netCashFlow }) => ({
@@ -205,6 +335,7 @@ export async function calculateMetricForMonth(
       income,
       expense,
       netCashFlow,
+      categories: categoriesByWeek.get(week) ?? [],
     })
   )
   const totals = weeklySummary.reduce(
