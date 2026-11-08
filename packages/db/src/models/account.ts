@@ -1,30 +1,66 @@
 import mongoose from "mongoose"
 
+import {
+  AccountType,
+  AccountTypeValues,
+} from "@finance-tracker/shared/constants/account"
+import {
+  Currency,
+  CurrencyValues,
+} from "@finance-tracker/shared/constants/transactions"
+
 export interface IAccount {
-  userId: mongoose.Schema.Types.ObjectId
+  userId: mongoose.Types.ObjectId
   name: string
   balance: number
+  type: AccountType
+  currency: Currency
+  isArchived: boolean
+  creditCardDetails?: {
+    creditLimit: number
+    billingCycleDay: number
+    paymentDueDay: number
+    issuer: string
+  }
   createdAt: Date
   updatedAt: Date
 }
 
-const AccountSchema = new mongoose.Schema<IAccount>(
+const AccountSchema = new mongoose.Schema(
   {
     userId: {
       type: mongoose.Schema.Types.ObjectId,
-      index: true,
       ref: "User",
       required: true,
     },
     name: {
       type: String,
-      index: true,
       required: true,
+    },
+    type: {
+      type: String,
+      enum: AccountTypeValues,
+      default: "cash",
     },
     balance: {
       type: Number,
-      required: true,
       default: 0,
+    },
+    currency: {
+      type: String,
+      enum: CurrencyValues,
+      default: Currency.INR,
+    },
+    isArchived: {
+      type: Boolean,
+      default: false,
+    },
+    // Credit card specific properties
+    creditCardDetails: {
+      creditLimit: Number,
+      billingCycleDay: Number,
+      paymentDueDay: Number,
+      issuer: String,
     },
   },
   { timestamps: true }
