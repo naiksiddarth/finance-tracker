@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/api/account"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+        "name": "CASH",
+        "type" : "cash",
+        "currency": "INR"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 2000
