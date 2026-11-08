@@ -5,6 +5,9 @@ import { TransactionTypeValues } from "@finance-tracker/shared/constants/transac
 
 export const CreateTransactionSchema = z.object({
   amount: z.number().positive(),
+  account: z.string().refine((val) => isValidObjectId(val), {
+    message: ERROR_CODES.INVALID_MONGOOSE_OBJECT_ID,
+  }),
   type: z.enum(TransactionTypeValues),
   date: z.iso.datetime({ offset: true }),
   category: z.string().refine((val) => isValidObjectId(val), {
@@ -17,6 +20,12 @@ export type CreateTransaction = z.infer<typeof CreateTransactionSchema>
 
 export const UpdateTransactionSchema = z.object({
   _id: z.string(),
+  account: z
+    .string()
+    .refine((val) => isValidObjectId(val), {
+      message: ERROR_CODES.INVALID_MONGOOSE_OBJECT_ID,
+    })
+    .optional(),
   amount: z.number().positive().optional(),
   date: z.iso.datetime({ offset: true }).optional(),
   category: z

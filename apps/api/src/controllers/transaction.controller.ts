@@ -10,6 +10,7 @@ import {
   type ITransaction,
 } from "@finance-tracker/db/transaction"
 import type { CreateTransaction } from "@finance-tracker/validation/transaction"
+import { Account } from "@finance-tracker/db/account"
 
 type TransactionDocument = mongoose.HydratedDocument<ITransaction>
 
@@ -25,6 +26,7 @@ const createTransaction = asyncHandler(async (req, res) => {
         [
           {
             user: req.user?._id,
+            account: data.account,
             amount: data.amount,
             type: data.type,
             date: new Date(data.date),
@@ -34,6 +36,18 @@ const createTransaction = asyncHandler(async (req, res) => {
         ],
         { session }
       )
+      const account = await Account.findOneAndUpdate(
+        { _id: data.account, userId: req.user?._id },
+        {
+          $inc: {
+            balance: data.type === "credit" ? data.amount : -data.amount,
+          },
+        },
+        { session }
+      )
+      if (!account) {
+        throw new AppError(404, ERROR_CODES.NOT_FOUND, "Account not found")
+      }
       if (!createdTransaction) {
         throw new AppError(
           500,
@@ -77,12 +91,13 @@ const getTransactions = asyncHandler(async (req, res) => {
 })
 
 const updateTransactions = asyncHandler(async (req, res) => {
-  const { _id, amount, date, category, description } = req.body
+  const { _id, amount, date, category, description, account } = req.body
   const updateFields: {
     amount?: number
     date?: Date
     category?: string
     description?: string
+    account?: string
   } = {}
 
   if (amount !== undefined) {
@@ -97,6 +112,9 @@ const updateTransactions = asyncHandler(async (req, res) => {
   }
   if (description !== undefined) {
     updateFields.description = description
+  }
+  if (account !== undefined) {
+    updateFields.account = account
   }
 
   let updatedTransaction: TransactionDocument | null = null
@@ -113,6 +131,21 @@ const updateTransactions = asyncHandler(async (req, res) => {
       }
 
       await updateMetric(previousTransaction, -1, session)
+      const previousAccount = await Account.findOneAndUpdate(
+        { _id: previousTransaction.account, userId: req.user?._id },
+        {
+          $inc: {
+            balance:
+              previousTransaction.type === "credit"
+                ? -previousTransaction.amount
+                : previousTransaction.amount,
+          },
+        },
+        { session }
+      )
+      if (!previousAccount) {
+        throw new AppError(404, ERROR_CODES.NOT_FOUND, "Account not found")
+      }
       const nextTransaction = await Transaction.findOneAndUpdate(
         {
           _id: _id,
@@ -126,6 +159,21 @@ const updateTransactions = asyncHandler(async (req, res) => {
       }
       updatedTransaction = nextTransaction
       await updateMetric(updatedTransaction, 1, session)
+      const nextAccount = await Account.findOneAndUpdate(
+        { _id: updatedTransaction.account, userId: req.user?._id },
+        {
+          $inc: {
+            balance:
+              updatedTransaction.type === "credit"
+                ? updatedTransaction.amount
+                : -updatedTransaction.amount,
+          },
+        },
+        { session }
+      )
+      if (!nextAccount) {
+        throw new AppError(404, ERROR_CODES.NOT_FOUND, "Account not found")
+      }
     })
   } finally {
     session.endSession()
@@ -159,6 +207,21 @@ const deleteTransaction = asyncHandler(async (req, res) => {
       }
       deletedTransaction = removedTransaction
       await updateMetric(removedTransaction, -1, session)
+      const account = await Account.findOneAndUpdate(
+        { _id: removedTransaction.account, userId: req.user?._id },
+        {
+          $inc: {
+            balance:
+              removedTransaction.type === "credit"
+                ? -removedTransaction.amount
+                : removedTransaction.amount,
+          },
+        },
+        { session }
+      )
+      if (!account) {
+        throw new AppError(404, ERROR_CODES.NOT_FOUND, "Account not found")
+      }
     })
   } finally {
     session.endSession()

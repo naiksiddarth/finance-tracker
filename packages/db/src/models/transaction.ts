@@ -6,6 +6,7 @@ import { Metric } from "./metrics.ts"
 
 export interface ITransaction {
   user: mongoose.Types.ObjectId
+  account: mongoose.Types.ObjectId
   amount: number
   category: mongoose.Types.ObjectId
   type: TransactionType
@@ -15,6 +16,11 @@ export interface ITransaction {
 
 const TransactionSchema = new mongoose.Schema<ITransaction>(
   {
+    account: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Account",
+      required: true,
+    },
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
