@@ -3,6 +3,7 @@ import { format } from "date-fns"
 import { CalendarIcon, Clock, Check, Trash2 } from "lucide-react"
 import { cn } from "@workspace/ui/lib/utils"
 import { apiRequest } from "@/api/client"
+import { ApiError } from "@/api/api-error"
 
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -32,6 +33,16 @@ import { CurrencySymbols } from "@finance-tracker/shared/constants/transactions"
 import type { Transaction } from "@/types/finance"
 import { notifyTransactionsChanged } from "@/lib/transactions"
 import { useCategories } from "@/hooks/use-categories"
+
+type FieldName = "amount" | "category"
+type FormErrors = Partial<Record<FieldName, string>> & {
+  form?: string
+}
+
+interface ValidationIssue {
+  path: Array<string | number>
+  message: string
+}
 
 export interface TransactionFormProps {
   mode: "add" | "edit"
@@ -68,6 +79,61 @@ export function TransactionForm({
     transaction ? String(transaction.amount) : ""
   )
   const [loading, setLoading] = React.useState(false)
+  const [errors, setErrors] = React.useState<FormErrors>({})
+  const amountRef = React.useRef<HTMLInputElement>(null)
+  const categoryRef = React.useRef<HTMLButtonElement>(null)
+
+  const focusFirstError = (nextErrors: FormErrors) => {
+    if (nextErrors.amount) {
+      amountRef.current?.focus()
+    } else if (nextErrors.category) {
+      categoryRef.current?.focus()
+    }
+  }
+
+  const validateForm = () => {
+    const nextErrors: FormErrors = {}
+    const numericAmount = Number(amount)
+
+    if (!amount || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+      nextErrors.amount = "Enter an amount greater than zero"
+    }
+
+    if (!categoryId) {
+      nextErrors.category = "Select a category"
+    }
+
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length > 0) {
+      focusFirstError(nextErrors)
+      return false
+    }
+
+    return true
+  }
+
+  const handleSubmitError = (error: unknown) => {
+    const nextErrors: FormErrors = {}
+
+    if (error instanceof ApiError && Array.isArray(error.data)) {
+      for (const issue of error.data as ValidationIssue[]) {
+        const field = issue.path[0]
+        if (field === "amount" || field === "category") {
+          nextErrors[field] = issue.message
+        }
+      }
+    }
+
+    if (Object.keys(nextErrors).length === 0) {
+      nextErrors.form =
+        error instanceof ApiError
+          ? error.message
+          : "Unable to save the transaction"
+    }
+
+    setErrors(nextErrors)
+    focusFirstError(nextErrors)
+  }
 
   const combineDateTime = () => {
     if (!date) return new Date().toISOString()
@@ -78,7 +144,7 @@ export function TransactionForm({
   }
 
   const handleAddTransaction = async () => {
-    if (!amount || !categoryId) return
+    if (!validateForm()) return
     setLoading(true)
     try {
       await apiRequest("/transaction", {
@@ -93,14 +159,14 @@ export function TransactionForm({
       notifyTransactionsChanged()
       onClose?.()
     } catch (error) {
-      console.error(error)
+      handleSubmitError(error)
     } finally {
       setLoading(false)
     }
   }
 
   const handleSaveAndAddAnother = async () => {
-    if (!amount || !categoryId) return
+    if (!validateForm()) return
     setLoading(true)
     try {
       await apiRequest("/transaction", {
@@ -116,14 +182,14 @@ export function TransactionForm({
       setAmount("")
       setDate(new Date())
     } catch (error) {
-      console.error(error)
+      handleSubmitError(error)
     } finally {
       setLoading(false)
     }
   }
 
   const handleUpdateTransaction = async () => {
-    if (!amount || !transactionId) return
+    if (!transactionId || !validateForm()) return
     setLoading(true)
     try {
       await apiRequest("/transaction", {
@@ -138,7 +204,7 @@ export function TransactionForm({
       notifyTransactionsChanged()
       onClose?.()
     } catch (error) {
-      console.error(error)
+      handleSubmitError(error)
     } finally {
       setLoading(false)
     }
@@ -203,15 +269,24 @@ export function TransactionForm({
             {CurrencySymbols[currency]}
           </span>
           <Input
+            ref={amountRef}
             type="number"
-            className="h-12 pl-7 font-mono text-lg font-medium"
+            className={cn(
+              "h-12 pl-7 font-mono text-lg font-medium",
+              errors.amount && "border-destructive"
+            )}
+            aria-invalid={Boolean(errors.amount)}
             placeholder="0.00"
             value={amount}
             onChange={(e) => {
               setAmount(Number(e.target.value) >= 0 ? e.target.value : "")
+              setErrors((current) => ({ ...current, amount: undefined }))
             }}
           />
         </div>
+        {errors.amount && (
+          <p className="text-sm text-destructive">{errors.amount}</p>
+        )}
       </div>
 
       {/* Description / Merchant */}
@@ -233,9 +308,18 @@ export function TransactionForm({
         <Label className="text-sm font-medium">Category</Label>
         <Select
           value={categoryId}
-          onValueChange={(value) => value && setCategoryId(value)}
+          onValueChange={(value) => {
+            if (value) {
+              setCategoryId(value)
+              setErrors((current) => ({ ...current, category: undefined }))
+            }
+          }}
         >
-          <SelectTrigger>
+          <SelectTrigger
+            ref={categoryRef}
+            className={cn(errors.category && "border-destructive")}
+            aria-invalid={Boolean(errors.category)}
+          >
             <SelectValue
               placeholder={
                 isLoadingCategories
@@ -264,7 +348,15 @@ export function TransactionForm({
             No categories are available yet.
           </p>
         )}
+        {errors.category && (
+          <p className="text-sm text-destructive">{errors.category}</p>
+        )}
       </div>
+      {errors.form && (
+        <p role="alert" className="text-sm text-destructive">
+          {errors.form}
+        </p>
+      )}
       {/* Date and Time Grid */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-3">

@@ -12,6 +12,7 @@ interface TransactionTableProps {
   transactions: Transaction[]
   showActions?: boolean
   showCategory?: boolean
+  enableEdit?: boolean
   onDelete?: (transaction: Transaction) => void
 }
 
@@ -19,6 +20,7 @@ export function TransactionTable({
   transactions,
   showActions = false,
   showCategory = false,
+  enableEdit = true,
   onDelete,
 }: TransactionTableProps) {
   return (
@@ -56,6 +58,7 @@ export function TransactionTable({
               key={transaction.id}
               transaction={transaction}
               showCategory={showCategory}
+              enableEdit={enableEdit}
               showActions={showActions}
               onDelete={onDelete}
             />

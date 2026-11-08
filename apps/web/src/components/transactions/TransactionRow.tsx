@@ -12,6 +12,7 @@ interface TransactionRowProps {
   transaction: Transaction
   showCategory?: boolean
   showActions?: boolean
+  enableEdit?: boolean
   onDelete?: (transaction: Transaction) => void
 }
 
@@ -19,6 +20,7 @@ export function TransactionRow({
   transaction,
   showCategory = true,
   showActions = false,
+  enableEdit = true,
   onDelete,
 }: TransactionRowProps) {
   const { currency } = useAuth()
@@ -33,8 +35,11 @@ export function TransactionRow({
   return (
     <>
       <TableRow
-        className="cursor-pointer border-border transition-colors hover:bg-muted"
-        onClick={() => setIsEditModalOpen(true)}
+        className={cn(
+          "border-border transition-colors hover:bg-muted",
+          enableEdit && "cursor-pointer"
+        )}
+        onClick={enableEdit ? () => setIsEditModalOpen(true) : undefined}
       >
         <TableCell className="p-4 align-top numeric-sm text-muted-foreground">
           {transaction.displayDate ?? transaction.date}
@@ -95,12 +100,14 @@ export function TransactionRow({
           </TableCell>
         )}
       </TableRow>
-      <TransactionModal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
-        mode="edit"
-        transaction={transaction}
-      />
+      {enableEdit && (
+        <TransactionModal
+          isOpen={isEditModalOpen}
+          onClose={() => setIsEditModalOpen(false)}
+          mode="edit"
+          transaction={transaction}
+        />
+      )}
     </>
   )
 }
