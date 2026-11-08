@@ -51,6 +51,7 @@ function toTransaction(
     type: "credit" | "debit"
     date: string
     category: string
+    account?: string
     description?: string
   },
   categories: Category[]
@@ -74,6 +75,7 @@ function toTransaction(
     subtitle: isCredit ? "Incoming credit" : "Debit transaction",
     category: category?.name ?? "Uncategorized",
     categoryId: apiTransaction.category,
+    accountId: apiTransaction.account,
     type: apiTransaction.type,
     amount: apiTransaction.amount,
   }

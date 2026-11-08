@@ -33,8 +33,11 @@ import { CurrencySymbols } from "@finance-tracker/shared/constants/transactions"
 import type { Transaction } from "@/types/finance"
 import { notifyTransactionsChanged } from "@/lib/transactions"
 import { useCategories } from "@/hooks/use-categories"
+import { useAccounts } from "@/hooks/use-accounts"
+import { useQueryClient } from "@tanstack/react-query"
+import { formatCurrency } from "@/lib/currency"
 
-type FieldName = "amount" | "category"
+type FieldName = "amount" | "account" | "category"
 type FormErrors = Partial<Record<FieldName, string>> & {
   form?: string
 }
@@ -60,6 +63,9 @@ export function TransactionForm({
   const { currency } = useAuth()
   const { data: categories = [], isLoading: isLoadingCategories } =
     useCategories()
+  const { data: accounts = [], isLoading: isLoadingAccounts } = useAccounts()
+  const queryClient = useQueryClient()
+  const [accountId, setAccountId] = React.useState(transaction?.accountId ?? "")
   const [categoryId, setCategoryId] = React.useState(
     transaction?.categoryId ?? ""
   )
@@ -82,10 +88,13 @@ export function TransactionForm({
   const [errors, setErrors] = React.useState<FormErrors>({})
   const amountRef = React.useRef<HTMLInputElement>(null)
   const categoryRef = React.useRef<HTMLButtonElement>(null)
+  const accountRef = React.useRef<HTMLButtonElement>(null)
 
   const focusFirstError = (nextErrors: FormErrors) => {
     if (nextErrors.amount) {
       amountRef.current?.focus()
+    } else if (nextErrors.account) {
+      accountRef.current?.focus()
     } else if (nextErrors.category) {
       categoryRef.current?.focus()
     }
@@ -101,6 +110,9 @@ export function TransactionForm({
 
     if (!categoryId) {
       nextErrors.category = "Select a category"
+    }
+    if (!accountId) {
+      nextErrors.account = "Select an account"
     }
 
     setErrors(nextErrors)
@@ -118,7 +130,7 @@ export function TransactionForm({
     if (error instanceof ApiError && Array.isArray(error.data)) {
       for (const issue of error.data as ValidationIssue[]) {
         const field = issue.path[0]
-        if (field === "amount" || field === "category") {
+        if (field === "amount" || field === "account" || field === "category") {
           nextErrors[field] = issue.message
         }
       }
@@ -154,9 +166,11 @@ export function TransactionForm({
           type: type === "expense" ? "debit" : "credit",
           date: combineDateTime(),
           category: categoryId,
+          account: accountId,
         }),
       })
       notifyTransactionsChanged()
+      await queryClient.invalidateQueries({ queryKey: ["accounts"] })
       onClose?.()
     } catch (error) {
       handleSubmitError(error)
@@ -176,9 +190,11 @@ export function TransactionForm({
           type: type === "expense" ? "debit" : "credit",
           date: combineDateTime(),
           category: categoryId,
+          account: accountId,
         }),
       })
       notifyTransactionsChanged()
+      await queryClient.invalidateQueries({ queryKey: ["accounts"] })
       setAmount("")
       setDate(new Date())
     } catch (error) {
@@ -199,9 +215,11 @@ export function TransactionForm({
           amount: Number(amount),
           date: combineDateTime(),
           category: categoryId,
+          account: accountId,
         }),
       })
       notifyTransactionsChanged()
+      await queryClient.invalidateQueries({ queryKey: ["accounts"] })
       onClose?.()
     } catch (error) {
       handleSubmitError(error)
@@ -304,53 +322,98 @@ export function TransactionForm({
           )}
         </div>
       </div> */}
-      <div className="space-y-3">
-        <Label className="text-sm font-medium">Category</Label>
-        <Select
-          value={categoryId}
-          onValueChange={(value) => {
-            if (value) {
-              setCategoryId(value)
-              setErrors((current) => ({ ...current, category: undefined }))
-            }
-          }}
-        >
-          <SelectTrigger
-            ref={categoryRef}
-            className={cn(errors.category && "border-destructive")}
-            aria-invalid={Boolean(errors.category)}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="space-y-3">
+          <Label className="text-sm font-medium">Account</Label>
+          <Select
+            value={accountId}
+            onValueChange={(value) => {
+              if (value) {
+                setAccountId(value)
+                setErrors((current) => ({ ...current, account: undefined }))
+              }
+            }}
           >
-            <SelectValue
-              placeholder={
-                isLoadingCategories
-                  ? "Loading categories..."
-                  : "Select category..."
-              }
+            <SelectTrigger
+              ref={accountRef}
+              className={cn(errors.account && "border-destructive")}
+              aria-invalid={Boolean(errors.account)}
             >
-              {(value) =>
-                categories.find((category) => category._id === value)?.name ??
-                "Select category..."
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {categories
-              .filter((category) => category.type === type)
-              .map((category) => (
-                <SelectItem key={category._id} value={category._id}>
-                  {category.name}
+              <SelectValue
+                placeholder={
+                  isLoadingAccounts
+                    ? "Loading accounts..."
+                    : "Select account..."
+                }
+              >
+                {(value) => {
+                  const account = accounts.find((item) => item._id === value)
+                  return account
+                    ? `${account.name} (${formatCurrency(account.balance, currency)})`
+                    : "Select account..."
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {accounts.map((account) => (
+                <SelectItem key={account._id} value={account._id}>
+                  {account.name} ({formatCurrency(account.balance, currency)})
                 </SelectItem>
               ))}
-          </SelectContent>
-        </Select>
-        {!isLoadingCategories && categories.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            No categories are available yet.
-          </p>
-        )}
-        {errors.category && (
-          <p className="text-sm text-destructive">{errors.category}</p>
-        )}
+            </SelectContent>
+          </Select>
+          {errors.account && (
+            <p className="text-sm text-destructive">{errors.account}</p>
+          )}
+        </div>
+        <div className="space-y-3">
+          <Label className="text-sm font-medium">Category</Label>
+          <Select
+            value={categoryId}
+            onValueChange={(value) => {
+              if (value) {
+                setCategoryId(value)
+                setErrors((current) => ({ ...current, category: undefined }))
+              }
+            }}
+          >
+            <SelectTrigger
+              ref={categoryRef}
+              className={cn(errors.category && "border-destructive")}
+              aria-invalid={Boolean(errors.category)}
+            >
+              <SelectValue
+                placeholder={
+                  isLoadingCategories
+                    ? "Loading categories..."
+                    : "Select category..."
+                }
+              >
+                {(value) =>
+                  categories.find((category) => category._id === value)?.name ??
+                  "Select category..."
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {categories
+                .filter((category) => category.type === type)
+                .map((category) => (
+                  <SelectItem key={category._id} value={category._id}>
+                    {category.name}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+          {!isLoadingCategories && categories.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              No categories are available yet.
+            </p>
+          )}
+          {errors.category && (
+            <p className="text-sm text-destructive">{errors.category}</p>
+          )}
+        </div>
       </div>
       {errors.form && (
         <p role="alert" className="text-sm text-destructive">

@@ -8,6 +8,7 @@ export interface Transaction {
   subtitle?: string
   category: string
   categoryId?: string
+  accountId?: string
   type: TransactionType
   amount: number
 }
