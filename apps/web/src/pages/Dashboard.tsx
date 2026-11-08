@@ -223,16 +223,14 @@ export function Dashboard() {
       (sum, amount) => sum + amount,
       0
     )
-    const colors = ["bg-primary", "bg-success", "bg-warning", "bg-info"]
-
     return [...spending.entries()]
-      .map(([categoryId, amount], index) => {
+      .map(([categoryId, amount]) => {
         const category = categories.find((item) => item._id === categoryId)
         return {
           name: category?.name ?? "Unknown category",
           amount,
           percentage: total ? Math.round((amount / total) * 100) : 0,
-          colorClass: colors[index % colors.length],
+          colorClass: "bg-primary",
         }
       })
       .sort((first, second) => second.amount - first.amount)
