@@ -8,17 +8,17 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 
-const SHOW_TRANSACTION_CATEGORY = false
-
 interface TransactionTableProps {
   transactions: Transaction[]
   showActions?: boolean
+  showCategory?: boolean
   onDelete?: (transaction: Transaction) => void
 }
 
 export function TransactionTable({
   transactions,
   showActions = false,
+  showCategory = false,
   onDelete,
 }: TransactionTableProps) {
   return (
@@ -35,7 +35,7 @@ export function TransactionTable({
             <TableHead className="h-9 px-4 label-sm font-medium tracking-wider text-muted-foreground uppercase">
               Type
             </TableHead>
-            {SHOW_TRANSACTION_CATEGORY && (
+            {showCategory && (
               <TableHead className="h-9 px-4 label-sm font-medium tracking-wider text-muted-foreground uppercase">
                 Category
               </TableHead>
@@ -55,7 +55,7 @@ export function TransactionTable({
             <TransactionRow
               key={transaction.id}
               transaction={transaction}
-              showCategory={SHOW_TRANSACTION_CATEGORY}
+              showCategory={showCategory}
               showActions={showActions}
               onDelete={onDelete}
             />

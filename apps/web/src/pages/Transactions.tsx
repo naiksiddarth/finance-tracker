@@ -364,6 +364,7 @@ export function Transactions() {
               <TransactionTable
                 transactions={filteredTransactions}
                 showActions
+                showCategory
                 onDelete={setSelectedTransaction}
               />
             ) : (

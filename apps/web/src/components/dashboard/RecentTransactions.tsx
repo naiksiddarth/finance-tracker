@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react"
-import { TransactionTable } from "../transactions/TransactionTable"
+import { TransactionTable } from "@/components/transactions/TransactionTable"
 import type { Transaction } from "@/types/finance"
 
 interface RecentTransactionsProps {
@@ -20,13 +20,13 @@ export function RecentTransactions({ transactions }: RecentTransactionsProps) {
         </div>
         <a
           className="inline-flex items-center gap-1 label-md font-medium text-primary hover:underline"
-          href="#"
+          href="/transaction"
         >
           <span>View all transactions</span>
           <ArrowRight className="h-3.5 w-3.5" />
         </a>
       </div>
-      <TransactionTable transactions={transactions} />
+      <TransactionTable transactions={transactions} showCategory={false} />
     </div>
   )
 }
