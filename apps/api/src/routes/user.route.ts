@@ -8,7 +8,11 @@ import { updateCurrencySchema } from "@finance-tracker/validation/user"
 const userRouter = Router()
 
 userRouter.get("/", verifyAccessToken, getUser)
-userRouter.put("/currency", verifyAccessToken, validate(updateCurrencySchema), updateCurrency)
-
+userRouter.put(
+  "/currency",
+  verifyAccessToken,
+  validate(updateCurrencySchema),
+  updateCurrency
+)
 
 export { userRouter }

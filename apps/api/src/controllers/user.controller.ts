@@ -3,17 +3,20 @@ import { ApiResponse } from "../utils/api-response.ts"
 import { AppError } from "../utils/api-errors.ts"
 import { ERROR_CODES } from "@finance-tracker/shared/constants/errorCodes"
 
-import {User } from "@finance-tracker/db/user"
+import { User } from "@finance-tracker/db/user"
 
 const getUser = asyncHandler(async (req, res) => {
-    const user = await User.findById(req.user?._id).select("-password -refreshToken")
+  const user = await User.findById(req.user?._id).select(
+    "-password -refreshToken"
+  )
 
-    if (!user) {
-        throw new AppError(404, ERROR_CODES.NOT_FOUND, "User not found")
-    }
+  if (!user) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "User not found")
+  }
 
-    return res.status(200).json(new ApiResponse(200, user, "User fetched successfully"))
-
+  return res
+    .status(200)
+    .json(new ApiResponse(200, user, "User fetched successfully"))
 })
 
 const updateCurrency = asyncHandler(async (req, res) => {

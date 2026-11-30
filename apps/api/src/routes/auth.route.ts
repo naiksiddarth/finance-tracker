@@ -4,7 +4,7 @@ import {
   registerHandler,
   loginHandler,
   refreshHandler,
-  logoutHandler
+  logoutHandler,
 } from "../controllers/auth.controller.ts"
 
 import { registerSchema, loginSchema } from "@finance-tracker/validation/auth"

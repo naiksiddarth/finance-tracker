@@ -35,5 +35,4 @@ transactionRouter.put(
 
 transactionRouter.delete("/", verifyAccessToken, deleteTransaction)
 
-
 export { transactionRouter }
