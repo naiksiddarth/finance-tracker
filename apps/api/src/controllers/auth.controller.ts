@@ -9,7 +9,7 @@ import { ERROR_CODES } from "@finance-tracker/shared/constants/errorCodes"
 import { SessionModel } from "@finance-tracker/db/session"
 
 const COOKIE_OPTIONS: CookieOptions = {
-  httpOnly: process.env.NODE_ENV === "production",
+  httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
   maxAge: 7 * 24 * 60 * 60 * 1000,
@@ -72,6 +72,9 @@ const loginHandler = asyncHandler(async (req, res) => {
 
   const userObject = user.toObject()
   const { password: _password, ...userWithoutPassword } = userObject // stripping password and refresh token
+
+  // Delete any existing session for this user before creating a new one
+  await SessionModel.deleteOne({ userId: user._id })
 
   const refreshToken = user.generateRefreshToken()
   const accessToken = user.generateAccessToken()
