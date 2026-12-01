@@ -1,13 +1,16 @@
+const path = require("path");
+
 module.exports = {
   apps: [
     {
       name: "api-service",
-      script: "./dist/index.js",      // Path relative to the 'cwd'
-      cwd: "./apps/api",              // Tells PM2 to run from the api folder root
-      instances: "max",               // Utilizes all CPU cores (Cluster mode)
-      exec_mode: "cluster",           // Enables zero-downtime reloads
+      cwd: path.resolve(__dirname, "apps/api"), // Resolves to /home/deploy/finance-tracker/apps/api
+      script: "./dist/index.js",
+      instances: 1, // See note below before using "max"
+      exec_mode: "cluster",
+      max_memory_restart: "400M",
       env: {
-        NODE_ENV: "production"        // Forces production mode
+        NODE_ENV: "production"
       }
     }
   ]
