@@ -1,13 +1,19 @@
 import request from "supertest"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, beforeAll } from "vitest"
 
 import { app } from "../src/server.ts"
 import { Metric } from "@finance-tracker/db/metrics"
 import { Transaction } from "@finance-tracker/db/transaction"
 import { User } from "@finance-tracker/db/user"
-import { createTransaction, registerUser } from "./helpers.ts"
+import { Category } from "@finance-tracker/db/category"
+import {
+  createTransaction,
+  getOrCreateTestAssets,
+  registerUser,
+} from "./helpers.ts"
 
 describe("transaction API", () => {
+
   it("rejects unauthenticated reads and writes", async () => {
     const [list, create, update, remove, currency] = await Promise.all([
       request(app).get("/api/transaction"),
@@ -18,7 +24,7 @@ describe("transaction API", () => {
       request(app)
         .delete("/api/transaction")
         .send({ _id: "507f1f77bcf86cd799439011" }),
-      request(app).put("/api/transaction/currency").send({ currency: "EUR" }),
+      request(app).put("/api/user/currency").send({ currency: "EUR" }),
     ])
 
     for (const response of [list, create, update, remove, currency]) {
@@ -33,10 +39,16 @@ describe("transaction API", () => {
 
   it("creates a transaction, returns it, and persists its metric", async () => {
     const user = await registerUser(request(app))
+    const assets = await getOrCreateTestAssets(
+      user.response.body.data.userWithoutPassword._id
+    )
+
     const response = await createTransaction(request(app), user.accessToken, {
       amount: 125.5,
       type: "credit",
       date: "2026-10-15T12:00:00.000Z",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
 
     expect(response.status).toBe(201)
@@ -78,12 +90,17 @@ describe("transaction API", () => {
 
   it("rejects malformed transaction input before touching the database", async () => {
     const user = await registerUser(request(app))
+    const assets = await getOrCreateTestAssets(
+      user.response.body.data.userWithoutPassword._id
+    )
 
     const invalidAmount = await createTransaction(
       request(app),
       user.accessToken,
       {
         amount: 0,
+        account: assets.account,
+        category: assets.incomeCategory,
       }
     )
     const invalidDate = await createTransaction(
@@ -91,6 +108,8 @@ describe("transaction API", () => {
       user.accessToken,
       {
         date: "not-a-date",
+        account: assets.account,
+        category: assets.incomeCategory,
       }
     )
     const invalidType = await createTransaction(
@@ -98,6 +117,8 @@ describe("transaction API", () => {
       user.accessToken,
       {
         type: "transfer" as "credit",
+        account: assets.account,
+        category: assets.incomeCategory,
       }
     )
 
@@ -120,9 +141,18 @@ describe("transaction API", () => {
       email: "bob@example.com",
     })
 
+    const aliceAssets = await getOrCreateTestAssets(
+      alice.response.body.data.userWithoutPassword._id
+    )
+    const bobAssets = await getOrCreateTestAssets(
+      bob.response.body.data.userWithoutPassword._id
+    )
+
     await createTransaction(request(app), alice.accessToken, {
       amount: 10,
       date: "2026-10-10T12:00:00.000Z",
+      account: aliceAssets.account,
+      category: aliceAssets.incomeCategory,
     })
     const newestAlice = await createTransaction(
       request(app),
@@ -130,11 +160,15 @@ describe("transaction API", () => {
       {
         amount: 20,
         date: "2026-10-20T12:00:00.000Z",
+        account: aliceAssets.account,
+        category: aliceAssets.incomeCategory,
       }
     )
     await createTransaction(request(app), bob.accessToken, {
       amount: 999,
       date: "2026-10-25T12:00:00.000Z",
+      account: bobAssets.account,
+      category: bobAssets.incomeCategory,
     })
 
     const response = await request(app)
@@ -157,10 +191,16 @@ describe("transaction API", () => {
 
   it("updates an owned transaction and keeps metric totals in sync", async () => {
     const user = await registerUser(request(app))
+    const assets = await getOrCreateTestAssets(
+      user.response.body.data.userWithoutPassword._id
+    )
+
     const created = await createTransaction(request(app), user.accessToken, {
       amount: 100,
       type: "credit",
       date: "2026-10-10T12:00:00.000Z",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
 
     const response = await request(app)
@@ -199,8 +239,15 @@ describe("transaction API", () => {
       username: "attacker-user",
       email: "attacker@example.com",
     })
+
+    const ownerAssets = await getOrCreateTestAssets(
+      owner.response.body.data.userWithoutPassword._id
+    )
+
     const created = await createTransaction(request(app), owner.accessToken, {
       amount: 100,
+      account: ownerAssets.account,
+      category: ownerAssets.incomeCategory,
     })
 
     const update = await request(app)
@@ -214,21 +261,25 @@ describe("transaction API", () => {
 
     expect(update.status).toBe(404)
     expect(remove.status).toBe(404)
-    expect(
-      await Transaction.findById(created.body.data._id).lean()
-    ).toMatchObject({
-      amount: 100,
-      user: owner.response.body.data.userWithoutPassword._id,
-    })
+    const persistedTransaction = await Transaction.findById(
+      created.body.data._id
+    ).lean()
+    expect(persistedTransaction).toMatchObject({ amount: 100 })
+    expect(persistedTransaction?.user.toString()).toBe(
+      owner.response.body.data.userWithoutPassword._id
+    )
   })
 
   it("returns client errors for malformed and missing transaction IDs", async () => {
     const user = await registerUser(request(app))
+    const assets = await getOrCreateTestAssets(
+      user.response.body.data.userWithoutPassword._id
+    )
 
     const malformed = await request(app)
       .put("/api/transaction")
       .set("Authorization", `Bearer ${user.accessToken}`)
-      .send({ _id: "not-an-object-id", amount: 10 })
+      .send({ _id: "not-an-object-id", amount: 10, account: assets.account, category: assets.incomeCategory })
     const missing = await request(app)
       .delete("/api/transaction")
       .set("Authorization", `Bearer ${user.accessToken}`)
@@ -252,11 +303,11 @@ describe("transaction API", () => {
     const user = await registerUser(request(app))
 
     const valid = await request(app)
-      .put("/api/transaction/currency")
+      .put("/api/user/currency")
       .set("Authorization", `Bearer ${user.accessToken}`)
       .send({ currency: "EUR" })
     const invalid = await request(app)
-      .put("/api/transaction/currency")
+      .put("/api/user/currency")
       .set("Authorization", `Bearer ${user.accessToken}`)
       .send({ currency: "XYZ" })
 
@@ -276,9 +327,15 @@ describe("transaction API", () => {
 
   it("deletes an owned transaction and reverses its metric", async () => {
     const user = await registerUser(request(app))
+    const assets = await getOrCreateTestAssets(
+      user.response.body.data.userWithoutPassword._id
+    )
+
     const created = await createTransaction(request(app), user.accessToken, {
       amount: 75,
       type: "debit",
+      account: assets.account,
+      category: assets.expenseCategory,
     })
 
     const response = await request(app)

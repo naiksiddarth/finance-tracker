@@ -1,9 +1,11 @@
 import request from "supertest"
 import { describe, expect, it } from "vitest"
 import jwt from "jsonwebtoken"
+import crypto from "crypto"
 
 import { app } from "../src/server.ts"
 import { User } from "@finance-tracker/db/user"
+import { SessionModel } from "@finance-tracker/db/session"
 import { registerUser } from "./helpers.ts"
 
 describe("authentication API", () => {
@@ -35,7 +37,15 @@ describe("authentication API", () => {
     expect(user).not.toBeNull()
     expect(user?.password).not.toBe(result.credentials.password)
     expect(user?.password).toMatch(/^\$2[aby]?\$/)
-    expect(user?.refreshToken).toBe(result.cookie.split("=")[1])
+
+    const session = await SessionModel.findOne({ userId: user?._id }).lean()
+    expect(session).not.toBeNull()
+    const cookieToken = result.cookie.split("=")[1]
+    const hash = crypto
+      .createHash("sha256")
+      .update(cookieToken)
+      .digest("hex")
+    expect(session?.refreshTokenHash).toBe(hash)
   })
 
   it("rejects duplicate email addresses with a stable conflict response", async () => {
@@ -96,11 +106,11 @@ describe("authentication API", () => {
     const registered = await registerUser(request(app))
 
     const emailLogin = await request(app).post("/api/auth/login").send({
-      email: registered.credentials.email,
+      identifier: registered.credentials.email,
       password: registered.credentials.password,
     })
     const usernameLogin = await request(app).post("/api/auth/login").send({
-      username: registered.credentials.username,
+      identifier: registered.credentials.username,
       password: registered.credentials.password,
     })
 
@@ -129,11 +139,11 @@ describe("authentication API", () => {
     await registerUser(request(app))
 
     const unknown = await request(app).post("/api/auth/login").send({
-      email: "missing@example.com",
+      identifier: "missing@example.com",
       password: "correct-horse-battery",
     })
     const incorrect = await request(app).post("/api/auth/login").send({
-      email: "alice@example.com",
+      identifier: "alice@example.com",
       password: "wrong-password",
     })
 

@@ -4,26 +4,35 @@ import { describe, expect, it } from "vitest"
 import { app } from "../src/server.ts"
 import { Metric } from "@finance-tracker/db/metrics"
 import { Transaction } from "@finance-tracker/db/transaction"
-import { createTransaction, registerUser } from "./helpers.ts"
+import { createTransaction, registerUser, getOrCreateTestAssets } from "./helpers.ts"
 
 describe("metrics API", () => {
   it("aggregates a bounded date range and returns weekly cash-flow summaries", async () => {
     const user = await registerUser(request(app))
+    const assets = await getOrCreateTestAssets(
+      user.response.body.data.userWithoutPassword._id
+    )
 
     await createTransaction(request(app), user.accessToken, {
       amount: 100,
       type: "credit",
       date: "2026-10-01T12:00:00.000Z",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
     await createTransaction(request(app), user.accessToken, {
       amount: 25,
       type: "debit",
       date: "2026-10-08T12:00:00.000Z",
+      account: assets.account,
+      category: assets.expenseCategory,
     })
     await createTransaction(request(app), user.accessToken, {
       amount: 50,
       type: "credit",
       date: "2026-10-20T12:00:00.000Z",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
 
     const response = await request(app)
@@ -54,10 +63,15 @@ describe("metrics API", () => {
 
   it("uses a complete-month metric and preserves zero-value weeks", async () => {
     const user = await registerUser(request(app))
+    const assets = await getOrCreateTestAssets(
+      user.response.body.data.userWithoutPassword._id
+    )
     await createTransaction(request(app), user.accessToken, {
       amount: 80,
       type: "debit",
       date: "2026-10-31T12:00:00.000Z",
+      account: assets.account,
+      category: assets.expenseCategory,
     })
 
     const response = await request(app)
@@ -79,8 +93,18 @@ describe("metrics API", () => {
       cashFlowSummary: {
         period: "week",
         summary: expect.arrayContaining([
-          { label: "Week 1", income: 0, expense: 0, netCashFlow: 0 },
-          { label: "Week 5", income: 0, expense: 80, netCashFlow: -80 },
+          expect.objectContaining({
+            label: "Week 1",
+            income: 0,
+            expense: 0,
+            netCashFlow: 0,
+          }),
+          expect.objectContaining({
+            label: "Week 5",
+            income: 0,
+            expense: 80,
+            netCashFlow: -80,
+          }),
         ]),
       },
     })
@@ -94,15 +118,26 @@ describe("metrics API", () => {
       email: "bob@example.com",
     })
 
+    const aliceAssets = await getOrCreateTestAssets(
+      alice.response.body.data.userWithoutPassword._id
+    )
+    const bobAssets = await getOrCreateTestAssets(
+      bob.response.body.data.userWithoutPassword._id
+    )
+
     await createTransaction(request(app), alice.accessToken, {
       amount: 10,
       type: "credit",
       date: "2026-10-10T12:00:00.000Z",
+      account: aliceAssets.account,
+      category: aliceAssets.incomeCategory,
     })
     await createTransaction(request(app), bob.accessToken, {
       amount: 900,
       type: "credit",
       date: "2026-10-10T12:00:00.000Z",
+      account: bobAssets.account,
+      category: bobAssets.incomeCategory,
     })
 
     const response = await request(app)
@@ -149,26 +184,37 @@ describe("metrics API", () => {
 
   it("includes exact UTC month boundaries and excludes adjacent instants", async () => {
     const user = await registerUser(request(app))
+    const assets = await getOrCreateTestAssets(
+      user.response.body.data.userWithoutPassword._id
+    )
 
     await createTransaction(request(app), user.accessToken, {
       amount: 10,
       type: "debit",
       date: "2026-08-31T23:59:59.999Z",
+      account: assets.account,
+      category: assets.expenseCategory,
     })
     await createTransaction(request(app), user.accessToken, {
       amount: 20,
       type: "credit",
       date: "2026-09-01T00:00:00.000Z",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
     await createTransaction(request(app), user.accessToken, {
       amount: 30,
       type: "credit",
       date: "2026-09-30T23:59:59.999Z",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
     await createTransaction(request(app), user.accessToken, {
       amount: 40,
       type: "debit",
       date: "2026-10-01T00:00:00.000Z",
+      account: assets.account,
+      category: assets.expenseCategory,
     })
 
     const response = await request(app)
@@ -187,23 +233,32 @@ describe("metrics API", () => {
 
   it("uses UTC calendar boundaries even when transaction offsets cross local dates", async () => {
     const user = await registerUser(request(app))
+    const assets = await getOrCreateTestAssets(
+      user.response.body.data.userWithoutPassword._id
+    )
 
     // Local Oct 1 in UTC+05:30, but Sep 30 in UTC.
     await createTransaction(request(app), user.accessToken, {
       amount: 11,
       type: "credit",
       date: "2026-10-01T00:15:00+05:30",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
     await createTransaction(request(app), user.accessToken, {
       amount: 22,
       type: "credit",
       date: "2026-10-01T00:00:00.000Z",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
     // Local Oct 31 in UTC-07:00, but Nov 1 in UTC.
     await createTransaction(request(app), user.accessToken, {
       amount: 33,
       type: "credit",
       date: "2026-10-31T23:45:00-07:00",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
 
     const response = await request(app)
@@ -221,26 +276,37 @@ describe("metrics API", () => {
 
   it("treats last-30-days ranges as inclusive of both UTC endpoints", async () => {
     const user = await registerUser(request(app))
+    const assets = await getOrCreateTestAssets(
+      user.response.body.data.userWithoutPassword._id
+    )
 
     await createTransaction(request(app), user.accessToken, {
       amount: 1,
       type: "credit",
       date: "2026-10-01T23:59:59.999Z",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
     await createTransaction(request(app), user.accessToken, {
       amount: 2,
       type: "credit",
       date: "2026-10-02T00:00:00.000Z",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
     await createTransaction(request(app), user.accessToken, {
       amount: 3,
       type: "debit",
       date: "2026-10-31T23:59:59.999Z",
+      account: assets.account,
+      category: assets.expenseCategory,
     })
     await createTransaction(request(app), user.accessToken, {
       amount: 4,
       type: "credit",
       date: "2026-11-01T00:00:00.000Z",
+      account: assets.account,
+      category: assets.incomeCategory,
     })
 
     const response = await request(app)
