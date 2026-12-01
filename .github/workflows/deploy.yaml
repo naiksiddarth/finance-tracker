@@ -132,4 +132,19 @@ jobs:
             # Cleanup staging artifacts
             rm -rf /tmp/ft-deploy
 
+            # Verify API started and responds to health checks
+            for i in $(seq 1 15); do
+              if curl -fsS http://127.0.0.1:3000/api/health; then
+                echo ""
+                echo "API health check passed!"
+                break
+              fi
+              if [ "$i" -eq 15 ]; then
+                echo "API health check failed after 15 attempts!"
+                pm2 logs api-service --lines 50 --nostream || true
+                exit 1
+              fi
+              sleep 1
+            done
+
             echo "Deployment completed successfully for $TAG!"

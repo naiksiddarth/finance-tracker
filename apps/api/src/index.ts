@@ -5,16 +5,19 @@ import mongoose from "mongoose"
 import { loadDefaultCategories } from "@finance-tracker/shared/cache/category"
 
 const MONGODB_URI = process.env.MONGODB_URI
-const PORT = process.env.PORT
+const PORT = process.env.PORT || 3131
 
 if (!MONGODB_URI) {
   throw new Error("MONGODB_URI is not set. Add it to apps/api/.env")
 }
 mongoose
   .connect(MONGODB_URI)
-  .then(() => {
+  .then(async () => {
     console.log("Connected to MongoDB")
-    loadDefaultCategories()
+    await loadDefaultCategories()
     app.listen(PORT, () => console.log(`Server listening on port ${PORT}`))
   })
-  .catch((err) => console.error("MongoDB connection error:", err))
+  .catch((err) => {
+    console.error("MongoDB connection error:", err)
+    process.exit(1)
+  })
