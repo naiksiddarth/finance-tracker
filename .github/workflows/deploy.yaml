@@ -91,7 +91,7 @@ jobs:
           rm: true
 
       - name: Deploy on VPS via SSH
-        uses: appleboy/ssh-action@v1.3.2
+        uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USERNAME }}
