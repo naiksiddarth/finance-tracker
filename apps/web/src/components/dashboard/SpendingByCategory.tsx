@@ -1,4 +1,5 @@
 import { CategorySpendingItem } from "../finance/CategorySpendingItem"
+import { CreateCategoryDialog } from "./CreateCategoryDialog"
 import type { CategorySpending } from "@/types/finance"
 
 interface SpendingByCategoryProps {
@@ -17,9 +18,12 @@ export function SpendingByCategory({ categories }: SpendingByCategoryProps) {
             October total breakdown
           </p>
         </div>
-        <span className="numeric-sm text-muted-foreground">
-          {categories.length} Categories
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="numeric-sm text-muted-foreground">
+            {categories.length} Categories
+          </span>
+          <CreateCategoryDialog />
+        </div>
       </div>
 
       <div className="mt-5 space-y-4">
