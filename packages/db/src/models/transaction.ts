@@ -53,6 +53,8 @@ const TransactionSchema = new mongoose.Schema<ITransaction>(
   }
 )
 
+TransactionSchema.index({ user: 1, date: -1 })
+
 const transactionsBeforeUpdate = new WeakMap<object, ITransaction>()
 
 export async function updateMetric(

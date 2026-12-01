@@ -1,24 +1,26 @@
 import mongoose from "mongoose"
-import { MongoMemoryServer } from "mongodb-memory-server"
+import { MongoMemoryReplSet } from "mongodb-memory-server"
 import { afterAll, afterEach, beforeAll } from "vitest"
 
 import { Metric } from "@finance-tracker/db/metrics"
 import { Transaction } from "@finance-tracker/db/transaction"
 import { User } from "@finance-tracker/db/user"
+import { SessionModel } from "@finance-tracker/db/session"
 
-let mongoServer: MongoMemoryServer
+let mongoServer: MongoMemoryReplSet
 
 beforeAll(async () => {
   process.env.ACCESS_TOKEN_SECRET = "test-access-secret-with-enough-entropy"
   process.env.REFRESH_TOKEN_SECRET = "test-refresh-secret-with-enough-entropy"
   process.env.NODE_ENV = "test"
 
-  mongoServer = await MongoMemoryServer.create()
+  mongoServer = await MongoMemoryReplSet.create()
   await mongoose.connect(mongoServer.getUri())
   await Promise.all([
     User.syncIndexes(),
     Transaction.syncIndexes(),
     Metric.syncIndexes(),
+    SessionModel.syncIndexes(),
   ])
 })
 
@@ -27,6 +29,7 @@ afterEach(async () => {
     User.deleteMany({}),
     Transaction.deleteMany({}),
     Metric.deleteMany({}),
+    SessionModel.deleteMany({}),
   ])
 })
 

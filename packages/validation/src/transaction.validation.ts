@@ -19,7 +19,9 @@ export const CreateTransactionSchema = z.object({
 export type CreateTransaction = z.infer<typeof CreateTransactionSchema>
 
 export const UpdateTransactionSchema = z.object({
-  _id: z.string(),
+  _id: z.string().refine((val) => isValidObjectId(val), {
+    message: ERROR_CODES.INVALID_MONGOOSE_OBJECT_ID,
+  }),
   account: z
     .string()
     .refine((val) => isValidObjectId(val), {
