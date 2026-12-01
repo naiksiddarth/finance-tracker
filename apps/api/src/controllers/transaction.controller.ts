@@ -203,7 +203,7 @@ const deleteTransaction = asyncHandler(async (req, res) => {
         user: req.user?._id,
       }).session(session)
       if (!removedTransaction) {
-        throw new AppError(400, ERROR_CODES.NOT_FOUND, "Transaction not found")
+        throw new AppError(404, ERROR_CODES.NOT_FOUND, "Transaction not found")
       }
       deletedTransaction = removedTransaction
       await updateMetric(removedTransaction, -1, session)
