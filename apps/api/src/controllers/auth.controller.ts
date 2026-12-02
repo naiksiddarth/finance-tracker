@@ -19,6 +19,19 @@ const COOKIE_OPTIONS: CookieOptions = {
 const hashRefreshToken = (refreshToken: string) =>
   crypto.createHash("sha256").update(refreshToken).digest("hex")
 
+const extractRefreshToken = (req: {
+  cookies?: { refreshToken?: string }
+  body?: { refreshToken?: string }
+  headers: Record<string, string | string[] | undefined>
+}) => {
+  const headerToken = req.headers["x-refresh-token"]
+  return (
+    req.cookies?.refreshToken ||
+    req.body?.refreshToken ||
+    (typeof headerToken === "string" ? headerToken : undefined)
+  )
+}
+
 const registerHandler = asyncHandler(async (req, res) => {
   const { name, username, email, password } = req.body
   const user = await User.create({
@@ -45,7 +58,7 @@ const registerHandler = asyncHandler(async (req, res) => {
     .json(
       new ApiResponse(
         201,
-        { userWithoutPassword, accessToken },
+        { userWithoutPassword, accessToken, refreshToken },
         "User registered successfully"
       )
     )
@@ -90,16 +103,16 @@ const loginHandler = asyncHandler(async (req, res) => {
     .json(
       new ApiResponse(
         200,
-        { userWithoutPassword, accessToken },
+        { userWithoutPassword, accessToken, refreshToken },
         "User logged in successfully"
       )
     )
 })
 
 const refreshHandler = asyncHandler(async (req, res) => {
-  // get the refresh token from the cookie
+  // get the refresh token from cookie, JSON body, or header
   const liveUser = await User.findById(req.user?._id).select("-password")
-  const incomingRefreshToken = req.cookies?.refreshToken
+  const incomingRefreshToken = extractRefreshToken(req)
 
   if (!incomingRefreshToken) {
     throw new AppError(401, ERROR_CODES.UNAUTHORIZED, "No Refresh Token Found")
@@ -140,10 +153,13 @@ const logoutHandler = asyncHandler(async (req, res) => {
     throw new AppError(404, ERROR_CODES.NOT_FOUND, "User not found")
   }
 
-  await SessionModel.deleteOne({
-    userId: liveUser._id,
-    refreshTokenHash: hashRefreshToken(req.cookies?.refreshToken),
-  })
+  const incomingRefreshToken = extractRefreshToken(req)
+  if (incomingRefreshToken) {
+    await SessionModel.deleteOne({
+      userId: liveUser._id,
+      refreshTokenHash: hashRefreshToken(incomingRefreshToken),
+    })
+  }
 
   res
     .status(200)

@@ -31,7 +31,11 @@ export const verifyAccessToken = asyncHandler(
 
 export const verifyRefreshToken = asyncHandler(
   async (req: Request, res: Response, next: NextFunction) => {
-    const refreshToken = req.cookies?.refreshToken
+    const headerToken = req.headers["x-refresh-token"]
+    const refreshToken =
+      req.cookies?.refreshToken ||
+      req.body?.refreshToken ||
+      (typeof headerToken === "string" ? headerToken : undefined)
 
     if (!refreshToken) {
       throw new AppError(

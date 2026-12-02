@@ -41,10 +41,7 @@ describe("authentication API", () => {
     const session = await SessionModel.findOne({ userId: user?._id }).lean()
     expect(session).not.toBeNull()
     const cookieToken = result.cookie.split("=")[1]
-    const hash = crypto
-      .createHash("sha256")
-      .update(cookieToken)
-      .digest("hex")
+    const hash = crypto.createHash("sha256").update(cookieToken).digest("hex")
     expect(session?.refreshTokenHash).toBe(hash)
   })
 
@@ -236,5 +233,40 @@ describe("authentication API", () => {
       statusCode: 401,
       code: "UNAUTHORIZED",
     })
+  })
+
+  it("supports returning and refreshing/logging out via JSON body refreshToken for mobile clients", async () => {
+    const registered = await registerUser(request(app))
+    expect(registered.response.body.data.refreshToken).toEqual(
+      expect.any(String)
+    )
+
+    const loginResponse = await request(app).post("/api/auth/login").send({
+      identifier: registered.credentials.email,
+      password: registered.credentials.password,
+    })
+
+    expect(loginResponse.status).toBe(200)
+    const mobileRefreshToken = loginResponse.body.data.refreshToken
+    expect(mobileRefreshToken).toEqual(expect.any(String))
+
+    const refreshed = await request(app)
+      .post("/api/auth/refresh")
+      .send({ refreshToken: mobileRefreshToken })
+
+    expect(refreshed.status).toBe(200)
+    expect(refreshed.body.data.accessToken).toEqual(expect.any(String))
+
+    const loggedOut = await request(app)
+      .post("/api/auth/logout")
+      .send({ refreshToken: mobileRefreshToken })
+
+    expect(loggedOut.status).toBe(200)
+
+    const afterLogout = await request(app)
+      .post("/api/auth/refresh")
+      .send({ refreshToken: mobileRefreshToken })
+
+    expect(afterLogout.status).toBe(401)
   })
 })
