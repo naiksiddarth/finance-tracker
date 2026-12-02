@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react"
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -198,11 +199,16 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    shadowColor: "#2dd4bf",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.36,
-    shadowRadius: 18,
-    elevation: 10,
+    overflow: "hidden",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#2dd4bf",
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.36,
+        shadowRadius: 18,
+      },
+      default: {},
+    }),
   },
   fab: {
     width: 60,

@@ -192,7 +192,9 @@ export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
       {/* D. Recent Transactions Section — ONLY this list scrolls */}
       <View style={styles.txSection}>
         <View style={styles.txHeader}>
-          <Text style={styles.sectionTitle}>Recent Transactions</Text>
+          <Text numberOfLines={1} style={styles.sectionTitle}>
+            Recent Transactions
+          </Text>
           <SegmentedControl
             compact
             value={txFilter}
@@ -301,12 +303,13 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 15.5,
+    flexShrink: 1,
+    fontSize: 13.5,
     fontWeight: "700",
     color: GLASS_TOKENS.textPrimary,
   },
   txSegment: {
-    width: 198,
+    flexShrink: 0,
   },
   txList: {
     flex: 1,

@@ -1,6 +1,7 @@
 import React, { useState } from "react"
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -56,14 +57,15 @@ export function MonthDropdown({
           <View
             style={[styles.popoverWrap, { top: Math.max(insets.top + 52, 64) }]}
           >
-            <BlurView
-              intensity={42}
-              tint="dark"
-              experimentalBlurMethod="dimezisBlurView"
-              style={StyleSheet.absoluteFill}
-            />
+            {Platform.OS === "ios" && (
+              <BlurView
+                intensity={42}
+                tint="dark"
+                style={StyleSheet.absoluteFill}
+              />
+            )}
             <LinearGradient
-              colors={["rgba(15, 23, 42, 0.88)", "rgba(15, 23, 42, 0.95)"]}
+              colors={["#162235", "#0f172a"]}
               style={StyleSheet.absoluteFill}
             />
             <ScrollView
@@ -126,13 +128,9 @@ const styles = StyleSheet.create({
     maxHeight: 280,
     borderRadius: 18,
     overflow: "hidden",
+    backgroundColor: "#111c2e",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.22)",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 18 },
-    shadowOpacity: 0.48,
-    shadowRadius: 28,
-    elevation: 14,
   },
   menuScroll: {
     padding: 6,

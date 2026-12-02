@@ -28,12 +28,13 @@ export function GlassPill({
 }: GlassPillProps) {
   const inner = (
     <View style={[styles.pill, style]}>
-      <BlurView
-        intensity={Platform.OS === "ios" ? intensity : 24}
-        tint="dark"
-        experimentalBlurMethod="dimezisBlurView"
-        style={[StyleSheet.absoluteFill, { borderRadius: 9999 }]}
-      />
+      {Platform.OS === "ios" && (
+        <BlurView
+          intensity={intensity}
+          tint="dark"
+          style={[StyleSheet.absoluteFill, { borderRadius: 9999 }]}
+        />
+      )}
       <LinearGradient
         colors={GLASS_TOKENS.surfaceStrongGradient}
         start={{ x: 0, y: 0 }}
@@ -64,12 +65,19 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 1,
     borderColor: GLASS_TOKENS.border,
-    backgroundColor: "rgba(15, 23, 42, 0.34)",
-    shadowColor: "#020814",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.32,
-    shadowRadius: 16,
-    elevation: 6,
+    backgroundColor:
+      Platform.OS === "ios"
+        ? "rgba(15, 23, 42, 0.36)"
+        : "rgba(17, 27, 45, 0.90)",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#020814",
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.32,
+        shadowRadius: 16,
+      },
+      default: {},
+    }),
   },
   content: {
     flexDirection: "row",

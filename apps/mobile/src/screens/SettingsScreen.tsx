@@ -272,59 +272,65 @@ export function SettingsScreen() {
         onRequestClose={() => setAddAccountOpen(false)}
       >
         <View style={styles.modalBackdrop}>
-          <GlassCard style={styles.modalCard} contentStyle={styles.modalInner}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.sectionTitleSm}>New Account</Text>
-              <Pressable onPress={() => setAddAccountOpen(false)}>
-                <X size={18} color={GLASS_TOKENS.textPrimary} />
-              </Pressable>
-            </View>
-
-            <TextInput
-              value={accountName}
-              onChangeText={setAccountName}
-              placeholder="e.g., HDFC Savings"
-              placeholderTextColor="rgba(226, 232, 240, 0.42)"
-              style={styles.input}
+          <View style={styles.modalCard}>
+            <LinearGradient
+              colors={GLASS_TOKENS.drawerGradient}
+              style={StyleSheet.absoluteFill}
             />
+            <View style={styles.modalInner}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.sectionTitleSm}>New Account</Text>
+                <Pressable onPress={() => setAddAccountOpen(false)}>
+                  <X size={18} color={GLASS_TOKENS.textPrimary} />
+                </Pressable>
+              </View>
 
-            <View style={styles.currencyRow}>
-              {AccountTypeValues.map((t) => {
-                const active = t === accountType
-                return (
-                  <Pressable
-                    key={t}
-                    onPress={() => setAccountType(t)}
-                    style={[
-                      styles.currencyChip,
-                      active && styles.currencyChipActive,
-                    ]}
-                  >
-                    <Text
+              <TextInput
+                value={accountName}
+                onChangeText={setAccountName}
+                placeholder="e.g., HDFC Savings"
+                placeholderTextColor="rgba(226, 232, 240, 0.42)"
+                style={styles.input}
+              />
+
+              <View style={styles.currencyRow}>
+                {AccountTypeValues.map((t) => {
+                  const active = t === accountType
+                  return (
+                    <Pressable
+                      key={t}
+                      onPress={() => setAccountType(t)}
                       style={[
-                        styles.currencyText,
-                        active && styles.currencyTextActive,
+                        styles.currencyChip,
+                        active && styles.currencyChipActive,
                       ]}
                     >
-                      {t.replace("_", " ")}
-                    </Text>
-                  </Pressable>
-                )
-              })}
-            </View>
+                      <Text
+                        style={[
+                          styles.currencyText,
+                          active && styles.currencyTextActive,
+                        ]}
+                      >
+                        {t.replace("_", " ")}
+                      </Text>
+                    </Pressable>
+                  )
+                })}
+              </View>
 
-            <Pressable
-              onPress={() => void handleAddAccount()}
-              style={styles.saveAccBtn}
-            >
-              <LinearGradient
-                colors={theme.accentGradient}
-                style={styles.saveAccGradient}
+              <Pressable
+                onPress={() => void handleAddAccount()}
+                style={styles.saveAccBtn}
               >
-                <Text style={styles.saveAccText}>Create Account</Text>
-              </LinearGradient>
-            </Pressable>
-          </GlassCard>
+                <LinearGradient
+                  colors={theme.accentGradient}
+                  style={styles.saveAccGradient}
+                >
+                  <Text style={styles.saveAccText}>Create Account</Text>
+                </LinearGradient>
+              </Pressable>
+            </View>
+          </View>
         </View>
       </Modal>
     </View>
@@ -538,12 +544,17 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(3, 8, 18, 0.65)",
+    backgroundColor: "rgba(3, 8, 18, 0.80)",
     justifyContent: "center",
     paddingHorizontal: 20,
   },
   modalCard: {
     width: "100%",
+    borderRadius: 24,
+    overflow: "hidden",
+    backgroundColor: "#111c2e",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.22)",
   },
   modalInner: {
     padding: 18,

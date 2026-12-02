@@ -113,6 +113,7 @@ export function AuthScreen() {
 
           <GlassCard style={styles.card} contentStyle={styles.cardContent}>
             <SegmentedControl
+              equalWidth
               value={mode}
               onChange={(next) => {
                 setMode(next)

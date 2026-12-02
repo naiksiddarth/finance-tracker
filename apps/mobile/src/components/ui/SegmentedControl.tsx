@@ -26,6 +26,12 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void
   style?: StyleProp<ViewStyle>
   compact?: boolean
+  equalWidth?: boolean
+}
+
+interface SegmentLayout {
+  x: number
+  width: number
 }
 
 export function SegmentedControl<T extends string>({
@@ -34,47 +40,52 @@ export function SegmentedControl<T extends string>({
   onChange,
   style,
   compact = false,
+  equalWidth = false,
 }: SegmentedControlProps<T>) {
-  const [containerWidth, setContainerWidth] = useState(0)
-  const activeIndex = Math.max(
-    0,
-    options.findIndex((opt) => opt.value === value)
-  )
+  const [layouts, setLayouts] = useState<Record<string, SegmentLayout>>({})
   const padding = 3
-  const itemWidth =
-    containerWidth > 0 ? (containerWidth - padding * 2) / options.length : 0
 
+  const activeLayout = layouts[value]
   const translateX = useSharedValue(0)
+  const thumbWidth = useSharedValue(0)
 
   useEffect(() => {
-    if (itemWidth > 0) {
-      translateX.set(
-        withSpring(activeIndex * itemWidth, {
-          damping: 18,
-          stiffness: 210,
-          mass: 0.85,
-        })
-      )
+    if (activeLayout) {
+      const springConfig = {
+        damping: 18,
+        stiffness: 210,
+        mass: 0.85,
+      }
+      translateX.set(withSpring(activeLayout.x, springConfig))
+      thumbWidth.set(withSpring(activeLayout.width, springConfig))
     }
-  }, [activeIndex, itemWidth, translateX])
+  }, [activeLayout, thumbWidth, translateX])
 
   const thumbStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.get() }],
+    transform: [{ translateX: translateX.get() - padding }],
+    width: thumbWidth.get(),
   }))
 
-  const handleLayout = (event: LayoutChangeEvent) => {
-    setContainerWidth(event.nativeEvent.layout.width)
-  }
+  const handleSegmentLayout =
+    (optionValue: string) => (event: LayoutChangeEvent) => {
+      const { x, width } = event.nativeEvent.layout
+      setLayouts((prev) => {
+        const current = prev[optionValue]
+        if (current && current.x === x && current.width === width) {
+          return prev
+        }
+        return { ...prev, [optionValue]: { x, width } }
+      })
+    }
 
   return (
-    <View onLayout={handleLayout} style={[styles.container, style]}>
-      {itemWidth > 0 && (
+    <View style={[styles.container, style]}>
+      {activeLayout && (
         <Animated.View
           pointerEvents="none"
           style={[
             styles.thumb,
             {
-              width: itemWidth,
               top: padding,
               bottom: padding,
               left: padding,
@@ -88,9 +99,11 @@ export function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={option.value}
+            onLayout={handleSegmentLayout(option.value)}
             onPress={() => onChange(option.value)}
             style={[
               styles.button,
+              equalWidth && styles.buttonEqual,
               compact ? styles.buttonCompact : styles.buttonRegular,
             ]}
           >
@@ -130,21 +143,23 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.28)",
   },
   button: {
-    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 1,
   },
+  buttonEqual: {
+    flex: 1,
+  },
   buttonRegular: {
     paddingVertical: 7,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
   },
   buttonCompact: {
-    paddingVertical: 5,
-    paddingHorizontal: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 11,
   },
   label: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: "600",
     color: GLASS_TOKENS.textSecondary,
   },

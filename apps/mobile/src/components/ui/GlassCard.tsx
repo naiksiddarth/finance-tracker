@@ -42,12 +42,13 @@ export function GlassCard({
         style,
       ]}
     >
-      <BlurView
-        intensity={Platform.OS === "ios" ? intensity : 24}
-        tint="dark"
-        experimentalBlurMethod="dimezisBlurView"
-        style={[StyleSheet.absoluteFill, { borderRadius }]}
-      />
+      {Platform.OS === "ios" && (
+        <BlurView
+          intensity={intensity}
+          tint="dark"
+          style={[StyleSheet.absoluteFill, { borderRadius }]}
+        />
+      )}
       <LinearGradient
         colors={gradientColors}
         start={{ x: 0, y: 0 }}
@@ -73,12 +74,19 @@ const styles = StyleSheet.create({
   wrapper: {
     overflow: "hidden",
     borderWidth: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.28)",
-    shadowColor: "#020814",
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.36,
-    shadowRadius: 24,
-    elevation: 8,
+    backgroundColor:
+      Platform.OS === "ios"
+        ? "rgba(15, 23, 42, 0.30)"
+        : "rgba(17, 27, 45, 0.88)",
+    ...Platform.select({
+      ios: {
+        shadowColor: "#020814",
+        shadowOffset: { width: 0, height: 14 },
+        shadowOpacity: 0.36,
+        shadowRadius: 24,
+      },
+      default: {},
+    }),
   },
   innerHighlight: {
     position: "absolute",
@@ -86,6 +94,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.28)",
+    backgroundColor: "rgba(255, 255, 255, 0.22)",
   },
 })
