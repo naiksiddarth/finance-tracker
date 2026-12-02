@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useLiquidTheme } from "@/context/ThemeContext"
 
 export function GlassToast() {
-  const { toastMessage } = useLiquidTheme()
+  const { toastMessage, theme } = useLiquidTheme()
   const insets = useSafeAreaInsets()
 
   if (!toastMessage) return null
@@ -18,9 +18,17 @@ export function GlassToast() {
       <Animated.View
         entering={FadeInUp.springify().damping(18).stiffness(220)}
         exiting={FadeOutUp.duration(180)}
-        style={styles.toast}
+        style={[
+          styles.toast,
+          {
+            backgroundColor: theme.toastBg,
+            borderColor: theme.border,
+          },
+        ]}
       >
-        <Text style={styles.text}>{toastMessage}</Text>
+        <Text style={[styles.text, { color: theme.toastText }]}>
+          {toastMessage}
+        </Text>
       </Animated.View>
     </View>
   )
@@ -38,13 +46,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 9999,
-    backgroundColor: "#0f172a",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
   },
   text: {
-    color: "#ffffff",
     fontSize: 12.5,
-    fontWeight: "600",
+    fontWeight: "700",
   },
 })

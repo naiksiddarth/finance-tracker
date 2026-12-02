@@ -7,7 +7,6 @@ import {
   Text,
   View,
 } from "react-native"
-import { LinearGradient } from "expo-linear-gradient"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import {
   CategoryBreakdownCard,
@@ -24,7 +23,6 @@ import { useAccounts } from "@/hooks/useAccounts"
 import { useCategories } from "@/hooks/useCategories"
 import { useMonthlyMetrics } from "@/hooks/useMetrics"
 import { useTransactions } from "@/hooks/useTransactions"
-import { GLASS_TOKENS } from "@/theme/themes"
 import type { ApiTransaction } from "@/types/api"
 import { getCategoryVisual } from "@/utils/categories"
 import { getMonthKey, getRecentMonthOptions } from "@/utils/format"
@@ -38,7 +36,7 @@ interface HomeScreenProps {
 export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
   const insets = useSafeAreaInsets()
   const { currency } = useAuth()
-  const { isMasked, toggleMasked, budgetAlertEnabled, budgetThreshold } =
+  const { theme, isMasked, toggleMasked, budgetAlertEnabled, budgetThreshold } =
     useLiquidTheme()
 
   const monthOptions = useMemo(() => getRecentMonthOptions(12), [])
@@ -97,7 +95,7 @@ export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
       .map(([categoryId, amount], index) => {
         const cat = categoryMap.get(categoryId)
         const name = cat?.name ?? "Other"
-        const visual = getCategoryVisual(name, "expense", index)
+        const visual = getCategoryVisual(name, "expense", index, theme.isDark)
         return {
           categoryId,
           name,
@@ -107,7 +105,7 @@ export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
         }
       })
       .sort((a, b) => b.amount - a.amount)
-  }, [categoryMap, summary])
+  }, [categoryMap, summary, theme.isDark])
 
   const filteredTransactions = useMemo(() => {
     const all = transactionsQuery.data ?? []
@@ -149,11 +147,12 @@ export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
       {/* A. Fixed Header Row */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <LinearGradient
-            colors={["#2dd4bf", "#a78bfa"]}
-            style={styles.brandDot}
+          <View
+            style={[styles.brandDot, { backgroundColor: theme.textPrimary }]}
           />
-          <Text style={styles.headerSubtitle}>Your Monthly Expense</Text>
+          <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>
+            Your Monthly Expense
+          </Text>
         </View>
 
         <MonthDropdown
@@ -192,7 +191,10 @@ export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
       {/* D. Recent Transactions Section — ONLY this list scrolls */}
       <View style={styles.txSection}>
         <View style={styles.txHeader}>
-          <Text numberOfLines={1} style={styles.sectionTitle}>
+          <Text
+            numberOfLines={1}
+            style={[styles.sectionTitle, { color: theme.textPrimary }]}
+          >
             Recent Transactions
           </Text>
           <SegmentedControl
@@ -210,7 +212,7 @@ export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
 
         {transactionsQuery.isLoading && !transactionsQuery.data ? (
           <View style={styles.loadingWrap}>
-            <ActivityIndicator color="#2dd4bf" />
+            <ActivityIndicator color={theme.spinnerColor} />
           </View>
         ) : (
           <FlatList
@@ -226,13 +228,14 @@ export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
               <RefreshControl
                 refreshing={isRefreshing}
                 onRefresh={handleRefresh}
-                tintColor="#2dd4bf"
+                tintColor={theme.spinnerColor}
+                colors={[theme.primaryBg]}
               />
             }
             ItemSeparatorComponent={() => <View style={styles.txSeparator} />}
             ListEmptyComponent={
               <GlassCard borderRadius={16} contentStyle={styles.emptyCard}>
-                <Text style={styles.emptyText}>
+                <Text style={[styles.emptyText, { color: theme.textMuted }]}>
                   No{" "}
                   {txFilter === "all"
                     ? ""
@@ -288,8 +291,7 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 14,
-    fontWeight: "500",
-    color: GLASS_TOKENS.textSecondary,
+    fontWeight: "600",
   },
   txSection: {
     flex: 1,
@@ -306,7 +308,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 13.5,
     fontWeight: "700",
-    color: GLASS_TOKENS.textPrimary,
   },
   txSegment: {
     flexShrink: 0,
@@ -331,7 +332,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   emptyText: {
-    color: GLASS_TOKENS.textMuted,
     fontSize: 13.5,
     textAlign: "center",
   },

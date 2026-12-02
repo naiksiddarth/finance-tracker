@@ -12,7 +12,7 @@ import {
 import { AmbientCanvas } from "@/components/ui/AmbientCanvas"
 import { GlassToast } from "@/components/ui/GlassToast"
 import { AuthProvider, useAuth } from "@/context/AuthContext"
-import { ThemeProvider } from "@/context/ThemeContext"
+import { ThemeProvider, useLiquidTheme } from "@/context/ThemeContext"
 import { AuthScreen } from "@/screens/AuthScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
 import { SettingsScreen } from "@/screens/SettingsScreen"
@@ -30,52 +30,56 @@ const queryClient = new QueryClient({
 
 function AppShell() {
   const { isAuthenticated, isInitialized } = useAuth()
+  const { theme } = useLiquidTheme()
   const [activeTab, setActiveTab] = useState<TabRoute>("home")
   const [sheetVisible, setSheetVisible] = useState(false)
   const [editingTx, setEditingTx] = useState<ApiTransaction | null>(null)
 
-  if (!isInitialized) {
-    return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#2dd4bf" />
-      </View>
-    )
-  }
-
-  if (!isAuthenticated) {
-    return <AuthScreen />
-  }
-
   return (
     <View style={styles.flex}>
-      {activeTab === "home" && (
-        <HomeScreen
-          onEditTransaction={(tx) => {
-            setEditingTx(tx)
-            setSheetVisible(true)
-          }}
-        />
+      <StatusBar style={theme.statusBarStyle} />
+      <AmbientCanvas />
+
+      {!isInitialized ? (
+        <View style={styles.loader}>
+          <ActivityIndicator size="large" color={theme.spinnerColor} />
+        </View>
+      ) : !isAuthenticated ? (
+        <AuthScreen />
+      ) : (
+        <View style={styles.flex}>
+          {activeTab === "home" && (
+            <HomeScreen
+              onEditTransaction={(tx) => {
+                setEditingTx(tx)
+                setSheetVisible(true)
+              }}
+            />
+          )}
+          {activeTab === "split" && <SplitScreen />}
+          {activeTab === "settings" && <SettingsScreen />}
+
+          <FloatingNavDock
+            activeTab={activeTab}
+            onChangeTab={setActiveTab}
+            onPressAdd={() => {
+              setEditingTx(null)
+              setSheetVisible(true)
+            }}
+          />
+
+          <TransactionSheet
+            visible={sheetVisible}
+            editingTransaction={editingTx}
+            onClose={() => {
+              setSheetVisible(false)
+              setEditingTx(null)
+            }}
+          />
+        </View>
       )}
-      {activeTab === "split" && <SplitScreen />}
-      {activeTab === "settings" && <SettingsScreen />}
 
-      <FloatingNavDock
-        activeTab={activeTab}
-        onChangeTab={setActiveTab}
-        onPressAdd={() => {
-          setEditingTx(null)
-          setSheetVisible(true)
-        }}
-      />
-
-      <TransactionSheet
-        visible={sheetVisible}
-        editingTransaction={editingTx}
-        onClose={() => {
-          setSheetVisible(false)
-          setEditingTx(null)
-        }}
-      />
+      <GlassToast />
     </View>
   )
 }
@@ -87,12 +91,7 @@ export default function App() {
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
             <AuthProvider>
-              <View style={styles.flex}>
-                <StatusBar style="light" />
-                <AmbientCanvas />
-                <AppShell />
-                <GlassToast />
-              </View>
+              <AppShell />
             </AuthProvider>
           </ThemeProvider>
         </QueryClientProvider>

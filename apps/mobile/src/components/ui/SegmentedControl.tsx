@@ -13,7 +13,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated"
-import { GLASS_TOKENS } from "@/theme/themes"
+import { useLiquidTheme } from "@/context/ThemeContext"
 
 export interface SegmentOption<T extends string> {
   value: T
@@ -42,6 +42,7 @@ export function SegmentedControl<T extends string>({
   compact = false,
   equalWidth = false,
 }: SegmentedControlProps<T>) {
+  const { theme } = useLiquidTheme()
   const [layouts, setLayouts] = useState<Record<string, SegmentLayout>>({})
   const padding = 3
 
@@ -79,7 +80,16 @@ export function SegmentedControl<T extends string>({
     }
 
   return (
-    <View style={[styles.container, style]}>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: theme.segmentTrackBg,
+          borderColor: theme.border,
+        },
+        style,
+      ]}
+    >
       {activeLayout && (
         <Animated.View
           pointerEvents="none"
@@ -89,6 +99,7 @@ export function SegmentedControl<T extends string>({
               top: padding,
               bottom: padding,
               left: padding,
+              backgroundColor: theme.segmentThumbBg,
             },
             thumbStyle,
           ]}
@@ -112,7 +123,11 @@ export function SegmentedControl<T extends string>({
               style={[
                 styles.label,
                 compact && styles.labelCompact,
-                isActive && styles.labelActive,
+                {
+                  color: isActive
+                    ? theme.segmentActiveText
+                    : theme.segmentInactiveText,
+                },
               ]}
             >
               {option.label}
@@ -130,17 +145,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 3,
     borderRadius: 9999,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.16)",
     position: "relative",
   },
   thumb: {
     position: "absolute",
     borderRadius: 9999,
-    backgroundColor: "rgba(255, 255, 255, 0.22)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.28)",
   },
   button: {
     alignItems: "center",
@@ -160,13 +170,9 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12.5,
-    fontWeight: "600",
-    color: GLASS_TOKENS.textSecondary,
+    fontWeight: "700",
   },
   labelCompact: {
     fontSize: 11.5,
-  },
-  labelActive: {
-    color: "#ffffff",
   },
 })

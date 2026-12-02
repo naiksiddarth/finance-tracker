@@ -6,7 +6,6 @@ import { GlassCard } from "@/components/ui/GlassCard"
 import { GlassPill } from "@/components/ui/GlassPill"
 import { useAuth } from "@/context/AuthContext"
 import { useLiquidTheme } from "@/context/ThemeContext"
-import { GLASS_TOKENS } from "@/theme/themes"
 import { formatMoney } from "@/utils/format"
 
 interface SplitItem {
@@ -50,7 +49,7 @@ const INITIAL_SPLITS: SplitItem[] = [
 export function SplitScreen() {
   const insets = useSafeAreaInsets()
   const { currency } = useAuth()
-  const { showToast } = useLiquidTheme()
+  const { theme, showToast } = useLiquidTheme()
   const [splits, setSplits] = useState<SplitItem[]>(INITIAL_SPLITS)
 
   useEffect(() => {
@@ -97,11 +96,20 @@ export function SplitScreen() {
     >
       <View style={styles.header}>
         <View>
-          <Text style={styles.subtitle}>Shared Expenses</Text>
-          <Text style={styles.title}>Split &amp; Settle</Text>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Shared Expenses
+          </Text>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>
+            Split &amp; Settle
+          </Text>
         </View>
         <GlassPill contentStyle={styles.badgePill}>
-          <Text style={styles.badgeText}>
+          <Text
+            style={[
+              styles.badgeText,
+              { color: net >= 0 ? theme.positive : theme.negative },
+            ]}
+          >
             {net >= 0
               ? `You're owed ${formatMoney(net, currency, false)}`
               : `You owe ${formatMoney(Math.abs(net), currency, false)}`}
@@ -111,25 +119,33 @@ export function SplitScreen() {
 
       <GlassCard style={styles.summaryCard} contentStyle={styles.summaryInner}>
         <View style={styles.balanceCol}>
-          <Text style={styles.mutedCaption}>Owed to you</Text>
-          <Text style={[styles.balanceAmount, { color: GLASS_TOKENS.mint }]}>
+          <Text style={[styles.mutedCaption, { color: theme.textMuted }]}>
+            Owed to you
+          </Text>
+          <Text style={[styles.balanceAmount, { color: theme.positive }]}>
             +{formatMoney(owedToYou, currency, true)}
           </Text>
         </View>
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
         <View style={styles.balanceCol}>
-          <Text style={styles.mutedCaption}>You owe</Text>
-          <Text style={[styles.balanceAmount, { color: GLASS_TOKENS.coral }]}>
+          <Text style={[styles.mutedCaption, { color: theme.textMuted }]}>
+            You owe
+          </Text>
+          <Text style={[styles.balanceAmount, { color: theme.negative }]}>
             -{formatMoney(youOwe, currency, true)}
           </Text>
         </View>
       </GlassCard>
 
       <View style={styles.sectionHead}>
-        <Text style={styles.sectionTitle}>Active Groups</Text>
-        <Text style={styles.mutedCaption}>Tap Settle to mark paid</Text>
+        <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+          Active Groups
+        </Text>
+        <Text style={[styles.mutedCaption, { color: theme.textMuted }]}>
+          Tap Settle to mark paid
+        </Text>
       </View>
 
       <FlatList
@@ -146,19 +162,31 @@ export function SplitScreen() {
               updateSplits(INITIAL_SPLITS)
               showToast("Sample splits restored")
             }}
-            style={styles.resetBtn}
+            style={[
+              styles.resetBtn,
+              {
+                borderColor: theme.border,
+                backgroundColor: theme.surface,
+              },
+            ]}
           >
-            <Text style={styles.resetText}>Reset Sample Splits</Text>
+            <Text style={[styles.resetText, { color: theme.textSecondary }]}>
+              Reset Sample Splits
+            </Text>
           </Pressable>
         }
         renderItem={({ item }) => (
           <GlassCard borderRadius={18} contentStyle={styles.splitCard}>
             <View style={styles.splitInfo}>
-              <Text style={styles.splitTitle}>{item.group}</Text>
-              <Text style={styles.splitSub}>
+              <Text style={[styles.splitTitle, { color: theme.textPrimary }]}>
+                {item.group}
+              </Text>
+              <Text style={[styles.splitSub, { color: theme.textMuted }]}>
                 {item.members} •{" "}
                 {item.direction === "owed" ? "owes you" : "you owe"}{" "}
-                <Text style={styles.splitSubBold}>
+                <Text
+                  style={[styles.splitSubBold, { color: theme.textPrimary }]}
+                >
                   {formatMoney(item.amount, currency, false)}
                 </Text>
               </Text>
@@ -168,13 +196,23 @@ export function SplitScreen() {
               onPress={() => toggleSettled(item.id)}
               style={[
                 styles.actionBtn,
-                item.settled && styles.actionBtnSettled,
+                item.settled
+                  ? {
+                      backgroundColor: theme.positiveBg,
+                      borderColor: theme.positiveBorder,
+                    }
+                  : {
+                      backgroundColor: theme.primaryBg,
+                      borderColor: theme.primaryBg,
+                    },
               ]}
             >
               <Text
                 style={[
                   styles.actionText,
-                  item.settled && styles.actionTextSettled,
+                  {
+                    color: item.settled ? theme.positive : theme.primaryText,
+                  },
                 ]}
               >
                 {item.settled ? "Settled ✓" : "Settle Up"}
@@ -202,12 +240,10 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13.5,
     fontWeight: "500",
-    color: GLASS_TOKENS.textSecondary,
   },
   title: {
     fontSize: 25,
     fontWeight: "800",
-    color: GLASS_TOKENS.textPrimary,
     letterSpacing: -0.5,
     marginTop: 2,
   },
@@ -217,8 +253,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 12,
-    fontWeight: "600",
-    color: GLASS_TOKENS.mint,
+    fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
   summaryCard: {
@@ -236,7 +271,6 @@ const styles = StyleSheet.create({
   },
   mutedCaption: {
     fontSize: 12,
-    color: GLASS_TOKENS.textMuted,
   },
   balanceAmount: {
     fontSize: 19,
@@ -246,7 +280,6 @@ const styles = StyleSheet.create({
   divider: {
     width: 1,
     height: 36,
-    backgroundColor: "rgba(255, 255, 255, 0.16)",
   },
   sectionHead: {
     flexDirection: "row",
@@ -257,7 +290,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: GLASS_TOKENS.textPrimary,
   },
   splitCard: {
     flexDirection: "row",
@@ -273,15 +305,12 @@ const styles = StyleSheet.create({
   splitTitle: {
     fontSize: 14.5,
     fontWeight: "700",
-    color: GLASS_TOKENS.textPrimary,
   },
   splitSub: {
     fontSize: 12,
-    color: GLASS_TOKENS.textMuted,
     marginTop: 3,
   },
   splitSubBold: {
-    color: GLASS_TOKENS.textPrimary,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
@@ -290,32 +319,19 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 9999,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
-    backgroundColor: "rgba(255, 255, 255, 0.14)",
-  },
-  actionBtnSettled: {
-    backgroundColor: GLASS_TOKENS.mintBg,
-    borderColor: GLASS_TOKENS.mintBorder,
   },
   actionText: {
     fontSize: 12,
-    fontWeight: "600",
-    color: "#ffffff",
-  },
-  actionTextSettled: {
-    color: GLASS_TOKENS.mint,
+    fontWeight: "700",
   },
   resetBtn: {
     marginTop: 8,
     paddingVertical: 13,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
     alignItems: "center",
   },
   resetText: {
-    color: GLASS_TOKENS.textSecondary,
     fontSize: 13,
     fontWeight: "600",
   },

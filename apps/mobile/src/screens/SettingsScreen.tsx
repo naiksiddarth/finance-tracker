@@ -9,8 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native"
-import { LinearGradient } from "expo-linear-gradient"
-import { LogOut, Plus, X } from "lucide-react-native"
+import { LogOut, Moon, Plus, Sun, X } from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import {
   AccountType,
@@ -27,7 +26,7 @@ import { GlassPill } from "@/components/ui/GlassPill"
 import { useAuth } from "@/context/AuthContext"
 import { useLiquidTheme } from "@/context/ThemeContext"
 import { useAccounts, useCreateAccount } from "@/hooks/useAccounts"
-import { GLASS_TOKENS, LIQUID_THEMES, type ThemeKey } from "@/theme/themes"
+import { APP_THEMES, type ThemeKey } from "@/theme/themes"
 import { formatMoney } from "@/utils/format"
 
 export function SettingsScreen() {
@@ -105,44 +104,79 @@ export function SettingsScreen() {
       >
         <View style={styles.header}>
           <View>
-            <Text style={styles.subtitle}>Preferences &amp; Glass Theme</Text>
-            <Text style={styles.title}>Settings</Text>
+            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+              Preferences &amp; Appearance
+            </Text>
+            <Text style={[styles.title, { color: theme.textPrimary }]}>
+              Settings
+            </Text>
           </View>
 
           <GlassPill contentStyle={styles.profilePill}>
-            <LinearGradient
-              colors={theme.accentGradient}
-              style={styles.avatarDot}
+            <View
+              style={[styles.avatarDot, { backgroundColor: theme.primaryBg }]}
             >
-              <Text style={styles.avatarText}>{avatarLetter}</Text>
-            </LinearGradient>
-            <Text numberOfLines={1} style={styles.profileName}>
+              <Text style={[styles.avatarText, { color: theme.primaryText }]}>
+                {avatarLetter}
+              </Text>
+            </View>
+            <Text
+              numberOfLines={1}
+              style={[styles.profileName, { color: theme.textPrimary }]}
+            >
               {displayName}
             </Text>
           </GlassPill>
         </View>
 
-        {/* Theme Picker */}
+        {/* Appearance Picker */}
         <GlassCard style={styles.groupCard} contentStyle={styles.groupContent}>
-          <Text style={styles.sectionTitleSm}>Ambient Mesh Theme</Text>
+          <Text style={[styles.sectionTitleSm, { color: theme.textPrimary }]}>
+            Appearance
+          </Text>
           <View style={styles.themeGrid}>
-            {(Object.keys(LIQUID_THEMES) as ThemeKey[]).map((key) => {
-              const item = LIQUID_THEMES[key]
+            {(Object.keys(APP_THEMES) as ThemeKey[]).map((key) => {
+              const item = APP_THEMES[key]
               const active = key === themeKey
               return (
                 <Pressable
                   key={key}
                   onPress={() => {
                     setThemeKey(key)
-                    showToast("Glass theme updated")
+                    showToast(`${item.label} theme enabled`)
                   }}
-                  style={[styles.themeChip, active && styles.themeChipActive]}
+                  style={[
+                    styles.themeChip,
+                    active
+                      ? {
+                          backgroundColor: theme.primaryBg,
+                          borderColor: theme.primaryBg,
+                        }
+                      : {
+                          backgroundColor: theme.surfaceSubtle,
+                          borderColor: theme.border,
+                        },
+                  ]}
                 >
-                  <LinearGradient
-                    colors={item.swatchColors}
-                    style={styles.swatch}
-                  />
-                  <Text numberOfLines={1} style={styles.themeLabel}>
+                  {key === "dark" ? (
+                    <Moon
+                      size={18}
+                      color={active ? theme.primaryText : theme.textPrimary}
+                    />
+                  ) : (
+                    <Sun
+                      size={18}
+                      color={active ? theme.primaryText : theme.textPrimary}
+                    />
+                  )}
+                  <Text
+                    style={[
+                      styles.themeLabel,
+                      {
+                        color: active ? theme.primaryText : theme.textSecondary,
+                      },
+                    ]}
+                  >
                     {item.label}
                   </Text>
                 </Pressable>
@@ -154,8 +188,10 @@ export function SettingsScreen() {
         {/* Currency & Preferences */}
         <GlassCard style={styles.groupCard} contentStyle={styles.groupContent}>
           <View style={styles.settingBlock}>
-            <Text style={styles.settingTitle}>Default Currency</Text>
-            <Text style={styles.settingDesc}>
+            <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
+              Default Currency
+            </Text>
+            <Text style={[styles.settingDesc, { color: theme.textMuted }]}>
               Synced with your backend profile
             </Text>
             <View style={styles.currencyRow}>
@@ -167,13 +203,25 @@ export function SettingsScreen() {
                     onPress={() => void handleCurrencyChange(c)}
                     style={[
                       styles.currencyChip,
-                      active && styles.currencyChipActive,
+                      active
+                        ? {
+                            backgroundColor: theme.primaryBg,
+                            borderColor: theme.primaryBg,
+                          }
+                        : {
+                            backgroundColor: theme.surfaceSubtle,
+                            borderColor: theme.border,
+                          },
                     ]}
                   >
                     <Text
                       style={[
                         styles.currencyText,
-                        active && styles.currencyTextActive,
+                        {
+                          color: active
+                            ? theme.primaryText
+                            : theme.textSecondary,
+                        },
                       ]}
                     >
                       {c} ({CurrencySymbols[c]})
@@ -184,12 +232,14 @@ export function SettingsScreen() {
             </View>
           </View>
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
           <View style={styles.settingRow}>
             <View style={styles.settingTextCol}>
-              <Text style={styles.settingTitle}>Privacy Mode on Launch</Text>
-              <Text style={styles.settingDesc}>
+              <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
+                Privacy Mode on Launch
+              </Text>
+              <Text style={[styles.settingDesc, { color: theme.textMuted }]}>
                 Mask hero expense as {CurrencySymbols[currency]} ••••••
               </Text>
             </View>
@@ -197,19 +247,21 @@ export function SettingsScreen() {
               value={privacyOnLaunch}
               onValueChange={setPrivacyOnLaunch}
               trackColor={{
-                false: "rgba(255,255,255,0.16)",
-                true: "rgba(45,212,191,0.55)",
+                false: theme.border,
+                true: theme.positive,
               }}
-              thumbColor="#ffffff"
+              thumbColor="#FFFFFF"
             />
           </View>
 
-          <View style={styles.divider} />
+          <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
           <View style={styles.settingRow}>
             <View style={styles.settingTextCol}>
-              <Text style={styles.settingTitle}>Monthly Budget Alert</Text>
-              <Text style={styles.settingDesc}>
+              <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
+                Monthly Budget Alert
+              </Text>
+              <Text style={[styles.settingDesc, { color: theme.textMuted }]}>
                 Flag spend above {formatMoney(budgetThreshold, currency, false)}
               </Text>
             </View>
@@ -217,10 +269,10 @@ export function SettingsScreen() {
               value={budgetAlertEnabled}
               onValueChange={setBudgetAlertEnabled}
               trackColor={{
-                false: "rgba(255,255,255,0.16)",
-                true: "rgba(45,212,191,0.55)",
+                false: theme.border,
+                true: theme.positive,
               }}
-              thumbColor="#ffffff"
+              thumbColor="#FFFFFF"
             />
           </View>
         </GlassCard>
@@ -228,13 +280,22 @@ export function SettingsScreen() {
         {/* Accounts Overview */}
         <GlassCard style={styles.groupCard} contentStyle={styles.groupContent}>
           <View style={styles.accountsHeader}>
-            <Text style={styles.sectionTitleSm}>Accounts</Text>
+            <Text style={[styles.sectionTitleSm, { color: theme.textPrimary }]}>
+              Accounts
+            </Text>
             <Pressable
               onPress={() => setAddAccountOpen(true)}
-              style={styles.addAccBtn}
+              style={[
+                styles.addAccBtn,
+                {
+                  backgroundColor: theme.primaryBg,
+                },
+              ]}
             >
-              <Plus size={13} color="#2dd4bf" />
-              <Text style={styles.addAccText}>Add</Text>
+              <Plus size={13} color={theme.primaryText} />
+              <Text style={[styles.addAccText, { color: theme.primaryText }]}>
+                Add
+              </Text>
             </Pressable>
           </View>
 
@@ -242,12 +303,20 @@ export function SettingsScreen() {
             {accounts.map((acc) => (
               <View key={acc._id} style={styles.accountRow}>
                 <View>
-                  <Text style={styles.accountName}>{acc.name}</Text>
-                  <Text style={styles.accountType}>
+                  <Text
+                    style={[styles.accountName, { color: theme.textPrimary }]}
+                  >
+                    {acc.name}
+                  </Text>
+                  <Text
+                    style={[styles.accountType, { color: theme.textMuted }]}
+                  >
                     {acc.type.replace("_", " ")}
                   </Text>
                 </View>
-                <Text style={styles.accountBalance}>
+                <Text
+                  style={[styles.accountBalance, { color: theme.textPrimary }]}
+                >
                   {formatMoney(acc.balance, acc.currency, true)}
                 </Text>
               </View>
@@ -258,8 +327,10 @@ export function SettingsScreen() {
         {/* Logout */}
         <Pressable onPress={() => void logout()}>
           <GlassCard borderRadius={16} contentStyle={styles.logoutCard}>
-            <LogOut size={16} color={GLASS_TOKENS.coral} />
-            <Text style={styles.logoutText}>Sign Out</Text>
+            <LogOut size={16} color={theme.negative} />
+            <Text style={[styles.logoutText, { color: theme.negative }]}>
+              Sign Out
+            </Text>
           </GlassCard>
         </Pressable>
       </ScrollView>
@@ -271,17 +342,30 @@ export function SettingsScreen() {
         animationType="fade"
         onRequestClose={() => setAddAccountOpen(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <LinearGradient
-              colors={GLASS_TOKENS.drawerGradient}
-              style={StyleSheet.absoluteFill}
-            />
+        <View
+          style={[
+            styles.modalBackdrop,
+            { backgroundColor: theme.modalBackdrop },
+          ]}
+        >
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.modalSurface,
+                borderColor: theme.borderStrong,
+              },
+            ]}
+          >
             <View style={styles.modalInner}>
               <View style={styles.modalHeader}>
-                <Text style={styles.sectionTitleSm}>New Account</Text>
+                <Text
+                  style={[styles.sectionTitleSm, { color: theme.textPrimary }]}
+                >
+                  New Account
+                </Text>
                 <Pressable onPress={() => setAddAccountOpen(false)}>
-                  <X size={18} color={GLASS_TOKENS.textPrimary} />
+                  <X size={18} color={theme.textPrimary} />
                 </Pressable>
               </View>
 
@@ -289,8 +373,15 @@ export function SettingsScreen() {
                 value={accountName}
                 onChangeText={setAccountName}
                 placeholder="e.g., HDFC Savings"
-                placeholderTextColor="rgba(226, 232, 240, 0.42)"
-                style={styles.input}
+                placeholderTextColor={theme.placeholder}
+                style={[
+                  styles.input,
+                  {
+                    borderColor: theme.border,
+                    backgroundColor: theme.surfaceSubtle,
+                    color: theme.textPrimary,
+                  },
+                ]}
               />
 
               <View style={styles.currencyRow}>
@@ -302,13 +393,25 @@ export function SettingsScreen() {
                       onPress={() => setAccountType(t)}
                       style={[
                         styles.currencyChip,
-                        active && styles.currencyChipActive,
+                        active
+                          ? {
+                              backgroundColor: theme.primaryBg,
+                              borderColor: theme.primaryBg,
+                            }
+                          : {
+                              backgroundColor: theme.surfaceSubtle,
+                              borderColor: theme.border,
+                            },
                       ]}
                     >
                       <Text
                         style={[
                           styles.currencyText,
-                          active && styles.currencyTextActive,
+                          {
+                            color: active
+                              ? theme.primaryText
+                              : theme.textSecondary,
+                          },
                         ]}
                       >
                         {t.replace("_", " ")}
@@ -320,14 +423,16 @@ export function SettingsScreen() {
 
               <Pressable
                 onPress={() => void handleAddAccount()}
-                style={styles.saveAccBtn}
+                style={[
+                  styles.saveAccBtn,
+                  { backgroundColor: theme.primaryBg },
+                ]}
               >
-                <LinearGradient
-                  colors={theme.accentGradient}
-                  style={styles.saveAccGradient}
+                <Text
+                  style={[styles.saveAccText, { color: theme.primaryText }]}
                 >
-                  <Text style={styles.saveAccText}>Create Account</Text>
-                </LinearGradient>
+                  Create Account
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -354,12 +459,10 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13.5,
     fontWeight: "500",
-    color: GLASS_TOKENS.textSecondary,
   },
   title: {
     fontSize: 25,
     fontWeight: "800",
-    color: GLASS_TOKENS.textPrimary,
     letterSpacing: -0.5,
     marginTop: 2,
   },
@@ -379,13 +482,11 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     fontSize: 12,
-    fontWeight: "700",
-    color: "#ffffff",
+    fontWeight: "800",
   },
   profileName: {
     fontSize: 13,
     fontWeight: "600",
-    color: GLASS_TOKENS.textPrimary,
   },
   groupCard: {
     marginBottom: 14,
@@ -395,40 +496,27 @@ const styles = StyleSheet.create({
   },
   sectionTitleSm: {
     fontSize: 14.5,
-    fontWeight: "600",
-    color: GLASS_TOKENS.textPrimary,
+    fontWeight: "700",
   },
   themeGrid: {
     flexDirection: "row",
-    gap: 8,
+    gap: 10,
     marginTop: 12,
   },
   themeChip: {
     flex: 1,
+    flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
-  },
-  themeChipActive: {
-    backgroundColor: "rgba(255, 255, 255, 0.16)",
-    borderColor: "rgba(255, 255, 255, 0.36)",
-  },
-  swatch: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.35)",
   },
   themeLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: GLASS_TOKENS.textSecondary,
+    fontSize: 13,
+    fontWeight: "700",
   },
   settingBlock: {
     gap: 4,
@@ -445,11 +533,9 @@ const styles = StyleSheet.create({
   settingTitle: {
     fontSize: 14,
     fontWeight: "600",
-    color: GLASS_TOKENS.textPrimary,
   },
   settingDesc: {
     fontSize: 12,
-    color: GLASS_TOKENS.textMuted,
     marginTop: 2,
   },
   currencyRow: {
@@ -463,25 +549,14 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 9999,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.16)",
-    backgroundColor: "rgba(255, 255, 255, 0.07)",
-  },
-  currencyChipActive: {
-    backgroundColor: "rgba(255, 255, 255, 0.20)",
-    borderColor: "rgba(255, 255, 255, 0.42)",
   },
   currencyText: {
     fontSize: 12,
-    fontWeight: "600",
-    color: GLASS_TOKENS.textSecondary,
+    fontWeight: "700",
     textTransform: "capitalize",
-  },
-  currencyTextActive: {
-    color: "#ffffff",
   },
   divider: {
     height: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.10)",
     marginVertical: 13,
   },
   accountsHeader: {
@@ -494,13 +569,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 9999,
-    backgroundColor: "rgba(45, 212, 191, 0.14)",
   },
   addAccText: {
-    color: "#2dd4bf",
     fontSize: 12,
     fontWeight: "700",
   },
@@ -516,18 +589,15 @@ const styles = StyleSheet.create({
   accountName: {
     fontSize: 13.5,
     fontWeight: "600",
-    color: GLASS_TOKENS.textPrimary,
   },
   accountType: {
     fontSize: 11.5,
-    color: GLASS_TOKENS.textMuted,
     textTransform: "capitalize",
     marginTop: 1,
   },
   accountBalance: {
     fontSize: 13.5,
     fontWeight: "700",
-    color: GLASS_TOKENS.textPrimary,
     fontVariant: ["tabular-nums"],
   },
   logoutCard: {
@@ -540,11 +610,9 @@ const styles = StyleSheet.create({
   logoutText: {
     fontSize: 14.5,
     fontWeight: "700",
-    color: GLASS_TOKENS.coral,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(3, 8, 18, 0.80)",
     justifyContent: "center",
     paddingHorizontal: 20,
   },
@@ -552,9 +620,7 @@ const styles = StyleSheet.create({
     width: "100%",
     borderRadius: 24,
     overflow: "hidden",
-    backgroundColor: "#111c2e",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.22)",
   },
   modalInner: {
     padding: 18,
@@ -570,21 +636,15 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.18)",
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-    color: "#ffffff",
     fontSize: 14.5,
   },
   saveAccBtn: {
     marginTop: 4,
-  },
-  saveAccGradient: {
-    paddingVertical: 12,
+    paddingVertical: 13,
     borderRadius: 14,
     alignItems: "center",
   },
   saveAccText: {
-    color: "#ffffff",
     fontSize: 14,
     fontWeight: "700",
   },

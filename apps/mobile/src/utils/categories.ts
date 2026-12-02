@@ -15,60 +15,56 @@ export interface CategoryVisual {
     | "tag"
 }
 
-const PALETTE: CategoryVisual[] = [
+const DARK_PALETTE: CategoryVisual[] = [
+  { color: "#2DD4BF", bg: "rgba(45, 212, 191, 0.16)", iconName: "utensils" },
+  { color: "#A78BFA", bg: "rgba(167, 139, 250, 0.16)", iconName: "car" },
+  { color: "#38BDF8", bg: "rgba(56, 189, 248, 0.16)", iconName: "zap" },
   {
-    color: "#2dd4bf",
-    bg: "rgba(45, 212, 191, 0.18)",
-    iconName: "utensils",
-  },
-  {
-    color: "#a78bfa",
-    bg: "rgba(167, 139, 250, 0.18)",
-    iconName: "car",
-  },
-  {
-    color: "#38bdf8",
-    bg: "rgba(56, 189, 248, 0.18)",
-    iconName: "zap",
-  },
-  {
-    color: "#f472b6",
-    bg: "rgba(244, 114, 182, 0.18)",
+    color: "#F472B6",
+    bg: "rgba(244, 114, 182, 0.16)",
     iconName: "shopping-bag",
   },
+  { color: "#FBBF24", bg: "rgba(251, 191, 36, 0.16)", iconName: "home" },
   {
-    color: "#fbbf24",
-    bg: "rgba(251, 191, 36, 0.18)",
-    iconName: "home",
-  },
-  {
-    color: "#fb7185",
-    bg: "rgba(251, 113, 133, 0.18)",
+    color: "#FB7185",
+    bg: "rgba(251, 113, 133, 0.16)",
     iconName: "heart-pulse",
   },
-  {
-    color: "#34d399",
-    bg: "rgba(52, 211, 153, 0.18)",
-    iconName: "plane",
-  },
-  {
-    color: "#818cf8",
-    bg: "rgba(129, 140, 248, 0.18)",
-    iconName: "gamepad-2",
-  },
+  { color: "#34D399", bg: "rgba(52, 211, 153, 0.16)", iconName: "plane" },
+  { color: "#818CF8", bg: "rgba(129, 140, 248, 0.16)", iconName: "gamepad-2" },
+]
+
+const LIGHT_PALETTE: CategoryVisual[] = [
+  { color: "#0F766E", bg: "#CCFBF1", iconName: "utensils" },
+  { color: "#6D28D9", bg: "#EDE9FE", iconName: "car" },
+  { color: "#0369A1", bg: "#E0F2FE", iconName: "zap" },
+  { color: "#BE185D", bg: "#FCE7F3", iconName: "shopping-bag" },
+  { color: "#B45309", bg: "#FEF3C7", iconName: "home" },
+  { color: "#BE123C", bg: "#FFE4E6", iconName: "heart-pulse" },
+  { color: "#047857", bg: "#D1FAE5", iconName: "plane" },
+  { color: "#4338CA", bg: "#E0E7FF", iconName: "gamepad-2" },
 ]
 
 export function getCategoryVisual(
   name: string,
   type: "income" | "expense" = "expense",
-  indexHint = 0
+  indexHint = 0,
+  isDark = true
 ): CategoryVisual {
+  const palette = isDark ? DARK_PALETTE : LIGHT_PALETTE
+
   if (type === "income") {
-    return {
-      color: "#6ee7b7",
-      bg: "rgba(16, 185, 129, 0.20)",
-      iconName: "wallet",
-    }
+    return isDark
+      ? {
+          color: "#4ADE80",
+          bg: "rgba(74, 222, 128, 0.16)",
+          iconName: "wallet",
+        }
+      : {
+          color: "#15803D",
+          bg: "#DCFCE7",
+          iconName: "wallet",
+        }
   }
 
   const lower = name.toLowerCase()
@@ -78,7 +74,7 @@ export function getCategoryVisual(
     lower.includes("grocer") ||
     lower.includes("coffee")
   ) {
-    return { ...PALETTE[0], iconName: "utensils" }
+    return { ...palette[0], iconName: "utensils" }
   }
   if (
     lower.includes("transport") ||
@@ -87,7 +83,7 @@ export function getCategoryVisual(
     lower.includes("fuel") ||
     lower.includes("commute")
   ) {
-    return { ...PALETTE[1], iconName: "car" }
+    return { ...palette[1], iconName: "car" }
   }
   if (
     lower.includes("bill") ||
@@ -96,51 +92,51 @@ export function getCategoryVisual(
     lower.includes("electric") ||
     lower.includes("subscrip")
   ) {
-    return { ...PALETTE[2], iconName: "zap" }
+    return { ...palette[2], iconName: "zap" }
   }
   if (lower.includes("shop") || lower.includes("cloth")) {
-    return { ...PALETTE[3], iconName: "shopping-bag" }
+    return { ...palette[3], iconName: "shopping-bag" }
   }
   if (
     lower.includes("rent") ||
     lower.includes("hous") ||
     lower.includes("home")
   ) {
-    return { ...PALETTE[4], iconName: "home" }
+    return { ...palette[4], iconName: "home" }
   }
   if (
     lower.includes("health") ||
     lower.includes("med") ||
     lower.includes("fit")
   ) {
-    return { ...PALETTE[5], iconName: "heart-pulse" }
+    return { ...palette[5], iconName: "heart-pulse" }
   }
   if (
     lower.includes("flight") ||
     lower.includes("trip") ||
     lower.includes("vacat")
   ) {
-    return { ...PALETTE[6], iconName: "plane" }
+    return { ...palette[6], iconName: "plane" }
   }
   if (
     lower.includes("educ") ||
     lower.includes("book") ||
     lower.includes("course")
   ) {
-    return { ...PALETTE[7], iconName: "graduation-cap" }
+    return { ...palette[7], iconName: "graduation-cap" }
   }
   if (
     lower.includes("entertain") ||
     lower.includes("game") ||
     lower.includes("movie")
   ) {
-    return { ...PALETTE[7], iconName: "gamepad-2" }
+    return { ...palette[7], iconName: "gamepad-2" }
   }
 
   let hash = indexHint
   for (let i = 0; i < name.length; i += 1) {
-    hash = (hash * 31 + name.charCodeAt(i)) % PALETTE.length
+    hash = (hash * 31 + name.charCodeAt(i)) % palette.length
   }
-  const base = PALETTE[Math.abs(hash) % PALETTE.length]
+  const base = palette[Math.abs(hash) % palette.length]
   return { ...base, iconName: "tag" }
 }

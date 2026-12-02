@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react"
 import {
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -8,7 +7,6 @@ import {
   type LayoutChangeEvent,
 } from "react-native"
 import * as Haptics from "expo-haptics"
-import { LinearGradient } from "expo-linear-gradient"
 import { Home, Plus, Settings, Users } from "lucide-react-native"
 import Animated, {
   useAnimatedStyle,
@@ -18,7 +16,6 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { GlassPill } from "@/components/ui/GlassPill"
 import { useLiquidTheme } from "@/context/ThemeContext"
-import { GLASS_TOKENS } from "@/theme/themes"
 
 export type TabRoute = "home" | "split" | "settings"
 
@@ -89,6 +86,7 @@ export function FloatingNavDock({
                   left: pad,
                   top: pad,
                   bottom: pad,
+                  backgroundColor: theme.primaryBg,
                 },
                 activePillStyle,
               ]}
@@ -97,7 +95,7 @@ export function FloatingNavDock({
 
           {TABS.map((tab) => {
             const isActive = tab.key === activeTab
-            const color = isActive ? "#ffffff" : GLASS_TOKENS.textSecondary
+            const color = isActive ? theme.primaryText : theme.textMuted
 
             return (
               <Pressable
@@ -111,11 +109,7 @@ export function FloatingNavDock({
                 {tab.key === "home" && <Home size={20} color={color} />}
                 {tab.key === "split" && <Users size={20} color={color} />}
                 {tab.key === "settings" && <Settings size={20} color={color} />}
-                <Text
-                  style={[styles.navLabel, isActive && styles.navLabelActive]}
-                >
-                  {tab.label}
-                </Text>
+                <Text style={[styles.navLabel, { color }]}>{tab.label}</Text>
               </Pressable>
             )
           })}
@@ -129,18 +123,15 @@ export function FloatingNavDock({
         }}
         accessibilityLabel="Add Transaction"
         style={({ pressed }) => [
-          styles.fabWrap,
+          styles.fab,
+          {
+            backgroundColor: theme.primaryBg,
+            borderColor: theme.border,
+          },
           pressed && { transform: [{ scale: 0.92 }] },
         ]}
       >
-        <LinearGradient
-          colors={theme.accentGradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.fab}
-        >
-          <Plus size={25} color="#ffffff" strokeWidth={2.4} />
-        </LinearGradient>
+        <Plus size={25} color={theme.primaryText} strokeWidth={2.5} />
       </Pressable>
     </View>
   )
@@ -175,9 +166,6 @@ const styles = StyleSheet.create({
   activeIndicator: {
     position: "absolute",
     borderRadius: 9999,
-    backgroundColor: "rgba(255, 255, 255, 0.20)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.30)",
   },
   navItem: {
     flex: 1,
@@ -189,26 +177,7 @@ const styles = StyleSheet.create({
   },
   navLabel: {
     fontSize: 10.5,
-    fontWeight: "600",
-    color: GLASS_TOKENS.textSecondary,
-  },
-  navLabelActive: {
-    color: "#ffffff",
-  },
-  fabWrap: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    overflow: "hidden",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#2dd4bf",
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.36,
-        shadowRadius: 18,
-      },
-      default: {},
-    }),
+    fontWeight: "700",
   },
   fab: {
     width: 60,
@@ -217,6 +186,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.42)",
   },
 })

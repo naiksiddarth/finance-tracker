@@ -1,7 +1,6 @@
 import React, { useState } from "react"
 import {
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,11 +8,9 @@ import {
   View,
 } from "react-native"
 import { Check, ChevronDown } from "lucide-react-native"
-import { BlurView } from "expo-blur"
-import { LinearGradient } from "expo-linear-gradient"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { GlassPill } from "@/components/ui/GlassPill"
-import { GLASS_TOKENS } from "@/theme/themes"
+import { useLiquidTheme } from "@/context/ThemeContext"
 
 export interface MonthOption {
   key: string
@@ -33,6 +30,7 @@ export function MonthDropdown({
 }: MonthDropdownProps) {
   const [open, setOpen] = useState(false)
   const insets = useSafeAreaInsets()
+  const { theme } = useLiquidTheme()
 
   const selectedLabel =
     options.find((opt) => opt.key === selectedKey)?.label ?? selectedKey
@@ -43,8 +41,10 @@ export function MonthDropdown({
         onPress={() => setOpen(true)}
         contentStyle={styles.triggerContent}
       >
-        <Text style={styles.triggerLabel}>{selectedLabel}</Text>
-        <ChevronDown size={14} color={GLASS_TOKENS.textPrimary} />
+        <Text style={[styles.triggerLabel, { color: theme.textPrimary }]}>
+          {selectedLabel}
+        </Text>
+        <ChevronDown size={14} color={theme.textPrimary} />
       </GlassPill>
 
       <Modal
@@ -53,21 +53,20 @@ export function MonthDropdown({
         animationType="fade"
         onRequestClose={() => setOpen(false)}
       >
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
+        <Pressable
+          style={[styles.backdrop, { backgroundColor: theme.modalBackdrop }]}
+          onPress={() => setOpen(false)}
+        >
           <View
-            style={[styles.popoverWrap, { top: Math.max(insets.top + 52, 64) }]}
+            style={[
+              styles.popoverWrap,
+              {
+                top: Math.max(insets.top + 52, 64),
+                backgroundColor: theme.modalSurface,
+                borderColor: theme.borderStrong,
+              },
+            ]}
           >
-            {Platform.OS === "ios" && (
-              <BlurView
-                intensity={42}
-                tint="dark"
-                style={StyleSheet.absoluteFill}
-              />
-            )}
-            <LinearGradient
-              colors={["#162235", "#0f172a"]}
-              style={StyleSheet.absoluteFill}
-            />
             <ScrollView
               style={styles.menuScroll}
               showsVerticalScrollIndicator={false}
@@ -83,18 +82,25 @@ export function MonthDropdown({
                     }}
                     style={[
                       styles.optionRow,
-                      isSelected && styles.optionRowSelected,
+                      isSelected && { backgroundColor: theme.primaryBg },
                     ]}
                   >
                     <Text
                       style={[
                         styles.optionText,
+                        {
+                          color: isSelected
+                            ? theme.primaryText
+                            : theme.textSecondary,
+                        },
                         isSelected && styles.optionTextSelected,
                       ]}
                     >
                       {opt.label}
                     </Text>
-                    {isSelected && <Check size={14} color="#2dd4bf" />}
+                    {isSelected && (
+                      <Check size={14} color={theme.primaryText} />
+                    )}
                   </Pressable>
                 )
               })}
@@ -113,13 +119,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   triggerLabel: {
-    color: GLASS_TOKENS.textPrimary,
     fontSize: 13,
     fontWeight: "600",
   },
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(3, 8, 18, 0.35)",
   },
   popoverWrap: {
     position: "absolute",
@@ -128,9 +132,7 @@ const styles = StyleSheet.create({
     maxHeight: 280,
     borderRadius: 18,
     overflow: "hidden",
-    backgroundColor: "#111c2e",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.22)",
   },
   menuScroll: {
     padding: 6,
@@ -143,16 +145,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 12,
   },
-  optionRowSelected: {
-    backgroundColor: "rgba(255, 255, 255, 0.16)",
-  },
   optionText: {
     fontSize: 13.5,
     fontWeight: "500",
-    color: GLASS_TOKENS.textSecondary,
   },
   optionTextSelected: {
-    color: "#ffffff",
     fontWeight: "700",
   },
 })

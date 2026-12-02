@@ -6,7 +6,7 @@ import {
 } from "@finance-tracker/shared/constants/transactions"
 import { CategoryIcon } from "@/components/ui/CategoryIcon"
 import { GlassCard } from "@/components/ui/GlassCard"
-import { GLASS_TOKENS } from "@/theme/themes"
+import { useLiquidTheme } from "@/context/ThemeContext"
 import type { ApiTransaction } from "@/types/api"
 import { getCategoryVisual } from "@/utils/categories"
 import { formatMoney, formatShortTxDate } from "@/utils/format"
@@ -28,10 +28,13 @@ export function TransactionRow({
   isMasked,
   onPress,
 }: TransactionRowProps) {
+  const { theme } = useLiquidTheme()
   const isIncome = transaction.type === "credit"
   const visual = getCategoryVisual(
     categoryName,
-    isIncome ? "income" : "expense"
+    isIncome ? "income" : "expense",
+    0,
+    theme.isDark
   )
   const symbol = CurrencySymbols[currency] ?? "₹"
   const prefix = isIncome ? "+" : "-"
@@ -51,15 +54,26 @@ export function TransactionRow({
       style={({ pressed }) => [pressed && { transform: [{ scale: 0.985 }] }]}
     >
       <GlassCard borderRadius={16} contentStyle={styles.rowContent}>
-        <View style={[styles.badge, { backgroundColor: visual.bg }]}>
+        <View
+          style={[
+            styles.badge,
+            { backgroundColor: visual.bg, borderColor: theme.border },
+          ]}
+        >
           <CategoryIcon iconName={visual.iconName} color={visual.color} />
         </View>
 
         <View style={styles.mid}>
-          <Text numberOfLines={1} style={styles.title}>
+          <Text
+            numberOfLines={1}
+            style={[styles.title, { color: theme.textPrimary }]}
+          >
             {title}
           </Text>
-          <Text numberOfLines={1} style={styles.desc}>
+          <Text
+            numberOfLines={1}
+            style={[styles.desc, { color: theme.textMuted }]}
+          >
             {subtitle}
           </Text>
         </View>
@@ -68,12 +82,14 @@ export function TransactionRow({
           <Text
             style={[
               styles.amount,
-              { color: isIncome ? GLASS_TOKENS.mint : GLASS_TOKENS.coral },
+              { color: isIncome ? theme.positive : theme.negative },
             ]}
           >
             {amountDisplay}
           </Text>
-          <Text style={styles.date}>{formatShortTxDate(transaction.date)}</Text>
+          <Text style={[styles.date, { color: theme.textMuted }]}>
+            {formatShortTxDate(transaction.date)}
+          </Text>
         </View>
       </GlassCard>
     </Pressable>
@@ -95,7 +111,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.22)",
   },
   mid: {
     flex: 1,
@@ -104,12 +119,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 14,
     fontWeight: "700",
-    color: GLASS_TOKENS.textPrimary,
   },
   desc: {
     marginTop: 2,
     fontSize: 11.5,
-    color: GLASS_TOKENS.textMuted,
   },
   right: {
     alignItems: "flex-end",
@@ -122,7 +135,6 @@ const styles = StyleSheet.create({
   date: {
     marginTop: 2,
     fontSize: 11,
-    color: GLASS_TOKENS.textMuted,
     fontVariant: ["tabular-nums"],
   },
 })

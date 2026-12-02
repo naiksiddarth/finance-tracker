@@ -10,7 +10,6 @@ import {
   TextInput,
   View,
 } from "react-native"
-import { LinearGradient } from "expo-linear-gradient"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { ApiError } from "@/api/api-error"
 import { API_BASE_URL } from "@/api/config"
@@ -18,7 +17,6 @@ import { GlassCard } from "@/components/ui/GlassCard"
 import { SegmentedControl } from "@/components/ui/SegmentedControl"
 import { useAuth } from "@/context/AuthContext"
 import { useLiquidTheme } from "@/context/ThemeContext"
-import { GLASS_TOKENS } from "@/theme/themes"
 
 type AuthMode = "login" | "register"
 
@@ -83,6 +81,15 @@ export function AuthScreen() {
     }
   }
 
+  const inputStyle = [
+    styles.input,
+    {
+      borderColor: theme.border,
+      backgroundColor: theme.surfaceSubtle,
+      color: theme.textPrimary,
+    },
+  ]
+
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
@@ -95,17 +102,18 @@ export function AuthScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.brandRow}>
-            <LinearGradient
-              colors={["#2dd4bf", "#a78bfa"]}
-              style={styles.brandDot}
+            <View
+              style={[styles.brandDot, { backgroundColor: theme.textPrimary }]}
             />
-            <Text style={styles.brandName}>Liquidy</Text>
+            <Text style={[styles.brandName, { color: theme.textSecondary }]}>
+              Liquidy
+            </Text>
           </View>
 
-          <Text style={styles.heroTitle}>
-            {mode === "login" ? "Welcome back." : "Create your glass ledger."}
+          <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>
+            {mode === "login" ? "Welcome back." : "Create your ledger."}
           </Text>
-          <Text style={styles.heroSubtitle}>
+          <Text style={[styles.heroSubtitle, { color: theme.textMuted }]}>
             {mode === "login"
               ? "Sign in to sync your monthly expenses, categories, and accounts."
               : "Connects directly to your Finance Tracker API."}
@@ -127,93 +135,113 @@ export function AuthScreen() {
             />
 
             {mode === "login" ? (
-              <>
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>Email or Username</Text>
-                  <TextInput
-                    value={identifier}
-                    onChangeText={setIdentifier}
-                    placeholder="you@example.com or username"
-                    placeholderTextColor="rgba(226, 232, 240, 0.42)"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={styles.input}
-                  />
-                </View>
-              </>
+              <View style={styles.fieldGroup}>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  Email or Username
+                </Text>
+                <TextInput
+                  value={identifier}
+                  onChangeText={setIdentifier}
+                  placeholder="you@example.com or username"
+                  placeholderTextColor={theme.placeholder}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={inputStyle}
+                />
+              </View>
             ) : (
               <>
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>Display Name (optional)</Text>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>
+                    Display Name (optional)
+                  </Text>
                   <TextInput
                     value={name}
                     onChangeText={setName}
                     placeholder="Siddarth"
-                    placeholderTextColor="rgba(226, 232, 240, 0.42)"
-                    style={styles.input}
+                    placeholderTextColor={theme.placeholder}
+                    style={inputStyle}
                   />
                 </View>
 
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>Username</Text>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>
+                    Username
+                  </Text>
                   <TextInput
                     value={username}
                     onChangeText={setUsername}
                     placeholder="siddarth"
-                    placeholderTextColor="rgba(226, 232, 240, 0.42)"
+                    placeholderTextColor={theme.placeholder}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    style={styles.input}
+                    style={inputStyle}
                   />
                 </View>
 
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>Email</Text>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>
+                    Email
+                  </Text>
                   <TextInput
                     value={email}
                     onChangeText={setEmail}
                     placeholder="you@example.com"
-                    placeholderTextColor="rgba(226, 232, 240, 0.42)"
+                    placeholderTextColor={theme.placeholder}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
-                    style={styles.input}
+                    style={inputStyle}
                   />
                 </View>
               </>
             )}
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Password</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                Password
+              </Text>
               <TextInput
                 value={password}
                 onChangeText={setPassword}
                 placeholder="••••••••"
-                placeholderTextColor="rgba(226, 232, 240, 0.42)"
+                placeholderTextColor={theme.placeholder}
                 secureTextEntry
                 autoCapitalize="none"
-                style={styles.input}
+                style={inputStyle}
               />
             </View>
 
             {mode === "register" && (
               <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Confirm Password</Text>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  Confirm Password
+                </Text>
                 <TextInput
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   placeholder="••••••••"
-                  placeholderTextColor="rgba(226, 232, 240, 0.42)"
+                  placeholderTextColor={theme.placeholder}
                   secureTextEntry
                   autoCapitalize="none"
-                  style={styles.input}
+                  style={inputStyle}
                 />
               </View>
             )}
 
             {errorMessage && (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{errorMessage}</Text>
+              <View
+                style={[
+                  styles.errorBox,
+                  {
+                    backgroundColor: theme.negativeBg,
+                    borderColor: theme.negativeBorder,
+                  },
+                ]}
+              >
+                <Text style={[styles.errorText, { color: theme.negative }]}>
+                  {errorMessage}
+                </Text>
               </View>
             )}
 
@@ -221,28 +249,24 @@ export function AuthScreen() {
               onPress={() => void handleSubmit()}
               disabled={isLoading}
               style={({ pressed }) => [
-                styles.submitWrap,
+                styles.submitBtn,
+                { backgroundColor: theme.primaryBg },
                 pressed && { transform: [{ scale: 0.98 }] },
               ]}
             >
-              <LinearGradient
-                colors={theme.accentGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.submitBtn}
-              >
-                {isLoading ? (
-                  <ActivityIndicator color="#ffffff" />
-                ) : (
-                  <Text style={styles.submitText}>
-                    {mode === "login" ? "Sign In" : "Create Account"}
-                  </Text>
-                )}
-              </LinearGradient>
+              {isLoading ? (
+                <ActivityIndicator color={theme.primaryText} />
+              ) : (
+                <Text style={[styles.submitText, { color: theme.primaryText }]}>
+                  {mode === "login" ? "Sign In" : "Create Account"}
+                </Text>
+              )}
             </Pressable>
           </GlassCard>
 
-          <Text style={styles.endpointHint}>API: {API_BASE_URL}</Text>
+          <Text style={[styles.endpointHint, { color: theme.textMuted }]}>
+            API: {API_BASE_URL}
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -274,19 +298,16 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   brandName: {
-    color: GLASS_TOKENS.textSecondary,
     fontSize: 15,
     fontWeight: "700",
     letterSpacing: 0.4,
   },
   heroTitle: {
-    color: GLASS_TOKENS.textPrimary,
     fontSize: 30,
     fontWeight: "800",
     letterSpacing: -0.6,
   },
   heroSubtitle: {
-    color: GLASS_TOKENS.textSecondary,
     fontSize: 14,
     lineHeight: 20,
     marginTop: 6,
@@ -308,49 +329,36 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12,
     fontWeight: "600",
-    color: GLASS_TOKENS.textSecondary,
   },
   input: {
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.18)",
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-    color: "#ffffff",
     fontSize: 15,
   },
   errorBox: {
     padding: 11,
     borderRadius: 12,
-    backgroundColor: GLASS_TOKENS.coralBg,
     borderWidth: 1,
-    borderColor: GLASS_TOKENS.coralBorder,
   },
   errorText: {
-    color: GLASS_TOKENS.coral,
     fontSize: 12.5,
     fontWeight: "600",
   },
-  submitWrap: {
-    marginTop: 4,
-  },
   submitBtn: {
+    marginTop: 4,
     paddingVertical: 14,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.36)",
     alignItems: "center",
     justifyContent: "center",
   },
   submitText: {
-    color: "#ffffff",
     fontSize: 15,
     fontWeight: "700",
   },
   endpointHint: {
     textAlign: "center",
     fontSize: 11.5,
-    color: GLASS_TOKENS.textMuted,
   },
 })

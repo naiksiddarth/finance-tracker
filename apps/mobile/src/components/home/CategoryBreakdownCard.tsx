@@ -6,7 +6,7 @@ import {
   type Currency,
 } from "@finance-tracker/shared/constants/transactions"
 import { GlassCard } from "@/components/ui/GlassCard"
-import { GLASS_TOKENS } from "@/theme/themes"
+import { useLiquidTheme } from "@/context/ThemeContext"
 import { formatCompactMoney, formatMoney } from "@/utils/format"
 
 export interface CategorySpendRow {
@@ -55,6 +55,7 @@ export function CategoryBreakdownCard({
   highlightedCategoryId,
   onSelectCategory,
 }: CategoryBreakdownCardProps) {
+  const { theme } = useLiquidTheme()
   const symbol = CurrencySymbols[currency] ?? "₹"
   const radius = 48
   const circumference = 2 * Math.PI * radius
@@ -76,15 +77,17 @@ export function CategoryBreakdownCard({
   return (
     <GlassCard style={styles.card} contentStyle={styles.cardContent}>
       <View style={styles.header}>
-        <Text style={styles.title}>Category Breakdown</Text>
-        <Text style={styles.countLabel}>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>
+          Category Breakdown
+        </Text>
+        <Text style={[styles.countLabel, { color: theme.textMuted }]}>
           {rows.length} {rows.length === 1 ? "category" : "categories"}
         </Text>
       </View>
 
       {rows.length === 0 ? (
         <View style={styles.emptyWrap}>
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyText, { color: theme.textMuted }]}>
             No expense categories recorded for this month yet.
           </Text>
         </View>
@@ -124,10 +127,16 @@ export function CategoryBreakdownCard({
               onPress={() => onSelectCategory(null)}
               style={styles.donutCenter}
             >
-              <Text numberOfLines={1} style={styles.donutCenterLabel}>
+              <Text
+                numberOfLines={1}
+                style={[styles.donutCenterLabel, { color: theme.textMuted }]}
+              >
                 {activeCategory ? activeCategory.name : "Total"}
               </Text>
-              <Text numberOfLines={1} style={styles.donutCenterValue}>
+              <Text
+                numberOfLines={1}
+                style={[styles.donutCenterValue, { color: theme.textPrimary }]}
+              >
                 {isMasked
                   ? `${symbol} ••••`
                   : formatCompactMoney(
@@ -144,7 +153,7 @@ export function CategoryBreakdownCard({
             contentContainerStyle={styles.legendContent}
             nestedScrollEnabled
             showsVerticalScrollIndicator
-            indicatorStyle="white"
+            indicatorStyle={theme.isDark ? "white" : "black"}
           >
             {rows.map((cat) => {
               const isHighlighted = highlightedCategoryId === cat.categoryId
@@ -158,7 +167,10 @@ export function CategoryBreakdownCard({
                   onPress={() => toggleCategory(cat.categoryId)}
                   style={[
                     styles.legendItem,
-                    isHighlighted && styles.legendItemActive,
+                    isHighlighted && {
+                      backgroundColor: theme.surfaceSubtle,
+                      borderColor: theme.borderStrong,
+                    },
                     isDimmed && styles.legendItemDimmed,
                   ]}
                 >
@@ -166,18 +178,27 @@ export function CategoryBreakdownCard({
                     <View
                       style={[styles.legendDot, { backgroundColor: cat.color }]}
                     />
-                    <Text numberOfLines={1} style={styles.legendName}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.legendName, { color: theme.textPrimary }]}
+                    >
                       {cat.name}
                     </Text>
                   </View>
 
                   <View style={styles.legendRight}>
-                    <Text style={styles.legendAmt}>
+                    <Text
+                      style={[styles.legendAmt, { color: theme.textPrimary }]}
+                    >
                       {isMasked
                         ? `${symbol}•••`
                         : formatMoney(cat.amount, currency, false)}
                     </Text>
-                    <Text style={styles.legendPct}>{cat.pct}%</Text>
+                    <Text
+                      style={[styles.legendPct, { color: theme.textMuted }]}
+                    >
+                      {cat.pct}%
+                    </Text>
                   </View>
                 </Pressable>
               )
@@ -204,12 +225,10 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 14,
-    fontWeight: "600",
-    color: GLASS_TOKENS.textPrimary,
+    fontWeight: "700",
   },
   countLabel: {
     fontSize: 12,
-    color: GLASS_TOKENS.textMuted,
     fontVariant: ["tabular-nums"],
   },
   emptyWrap: {
@@ -217,7 +236,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   emptyText: {
-    color: GLASS_TOKENS.textMuted,
     fontSize: 13,
   },
   grid: {
@@ -246,12 +264,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.4,
-    color: GLASS_TOKENS.textMuted,
   },
   donutCenterValue: {
     fontSize: 14,
     fontWeight: "800",
-    color: GLASS_TOKENS.textPrimary,
     marginTop: 2,
     fontVariant: ["tabular-nums"],
   },
@@ -271,9 +287,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 10,
-  },
-  legendItemActive: {
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    borderWidth: 1,
+    borderColor: "transparent",
   },
   legendItemDimmed: {
     opacity: 0.48,
@@ -294,7 +309,6 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     fontWeight: "500",
-    color: GLASS_TOKENS.textPrimary,
   },
   legendRight: {
     flexDirection: "row",
@@ -304,13 +318,11 @@ const styles = StyleSheet.create({
   legendAmt: {
     fontSize: 12,
     fontWeight: "600",
-    color: GLASS_TOKENS.textPrimary,
     fontVariant: ["tabular-nums"],
   },
   legendPct: {
     fontSize: 11,
     fontWeight: "500",
-    color: GLASS_TOKENS.textMuted,
     fontVariant: ["tabular-nums"],
     minWidth: 26,
     textAlign: "right",

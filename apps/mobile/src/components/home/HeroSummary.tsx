@@ -5,7 +5,7 @@ import {
   CurrencySymbols,
   type Currency,
 } from "@finance-tracker/shared/constants/transactions"
-import { GLASS_TOKENS } from "@/theme/themes"
+import { useLiquidTheme } from "@/context/ThemeContext"
 import { formatMoney } from "@/utils/format"
 
 interface HeroSummaryProps {
@@ -27,6 +27,7 @@ export function HeroSummary({
   onToggleMask,
   budgetAlertExceeded,
 }: HeroSummaryProps) {
+  const { theme } = useLiquidTheme()
   const symbol = CurrencySymbols[currency] ?? "₹"
 
   let trendPositive = true
@@ -50,7 +51,11 @@ export function HeroSummary({
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          style={[styles.heroAmount, isMasked && styles.heroAmountMasked]}
+          style={[
+            styles.heroAmount,
+            { color: theme.textPrimary },
+            isMasked && styles.heroAmountMasked,
+          ]}
         >
           {isMasked
             ? `${symbol} ••••••`
@@ -64,13 +69,17 @@ export function HeroSummary({
           }
           style={({ pressed }) => [
             styles.eyeBtn,
+            {
+              backgroundColor: theme.surfaceStrong,
+              borderColor: theme.border,
+            },
             pressed && { transform: [{ scale: 0.92 }] },
           ]}
         >
           {isMasked ? (
-            <EyeOff size={18} color={GLASS_TOKENS.textPrimary} />
+            <EyeOff size={18} color={theme.textPrimary} />
           ) : (
-            <Eye size={18} color={GLASS_TOKENS.textPrimary} />
+            <Eye size={18} color={theme.textPrimary} />
           )}
         </Pressable>
       </View>
@@ -79,14 +88,21 @@ export function HeroSummary({
         <View
           style={[
             styles.trendPill,
-            trendPositive ? styles.trendPositive : styles.trendNegative,
+            {
+              backgroundColor: trendPositive
+                ? theme.positiveBg
+                : theme.negativeBg,
+              borderColor: trendPositive
+                ? theme.positiveBorder
+                : theme.negativeBorder,
+            },
           ]}
         >
           <Text
             style={[
               styles.trendText,
               {
-                color: trendPositive ? GLASS_TOKENS.mint : GLASS_TOKENS.coral,
+                color: trendPositive ? theme.positive : theme.negative,
               },
             ]}
           >
@@ -94,8 +110,16 @@ export function HeroSummary({
           </Text>
         </View>
 
-        <View style={styles.incomeChip}>
-          <Text style={styles.incomeChipText}>
+        <View
+          style={[
+            styles.incomeChip,
+            {
+              backgroundColor: theme.surfaceStrong,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <Text style={[styles.incomeChipText, { color: theme.textSecondary }]}>
             Income:{" "}
             {isMasked
               ? `${symbol} •••••`
@@ -104,8 +128,18 @@ export function HeroSummary({
         </View>
 
         {budgetAlertExceeded && !isMasked && (
-          <View style={styles.alertChip}>
-            <Text style={styles.alertChipText}>Over budget</Text>
+          <View
+            style={[
+              styles.alertChip,
+              {
+                backgroundColor: theme.negativeBg,
+                borderColor: theme.negativeBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.alertChipText, { color: theme.negative }]}>
+              Over budget
+            </Text>
           </View>
         )}
       </View>
@@ -128,12 +162,10 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontWeight: "800",
     letterSpacing: -1,
-    color: "#ffffff",
     fontVariant: ["tabular-nums"],
   },
   heroAmountMasked: {
     letterSpacing: 1.5,
-    color: "rgba(255, 255, 255, 0.9)",
   },
   eyeBtn: {
     width: 40,
@@ -141,9 +173,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.10)",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.20)",
   },
   metaRow: {
     flexDirection: "row",
@@ -158,43 +188,29 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
     borderWidth: 1,
   },
-  trendPositive: {
-    backgroundColor: GLASS_TOKENS.mintBg,
-    borderColor: GLASS_TOKENS.mintBorder,
-  },
-  trendNegative: {
-    backgroundColor: GLASS_TOKENS.coralBg,
-    borderColor: GLASS_TOKENS.coralBorder,
-  },
   trendText: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   incomeChip: {
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: 9999,
-    backgroundColor: "rgba(255, 255, 255, 0.07)",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
   },
   incomeChipText: {
     fontSize: 12,
-    fontWeight: "500",
-    color: GLASS_TOKENS.textSecondary,
+    fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
   alertChip: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 9999,
-    backgroundColor: GLASS_TOKENS.coralBg,
     borderWidth: 1,
-    borderColor: GLASS_TOKENS.coralBorder,
   },
   alertChipText: {
     fontSize: 11.5,
     fontWeight: "700",
-    color: GLASS_TOKENS.coral,
   },
 })

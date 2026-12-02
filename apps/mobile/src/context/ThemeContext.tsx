@@ -6,7 +6,7 @@ import React, {
   useState,
 } from "react"
 import AsyncStorage from "@react-native-async-storage/async-storage"
-import { LIQUID_THEMES, type LiquidTheme, type ThemeKey } from "@/theme/themes"
+import { APP_THEMES, type AppTheme, type ThemeKey } from "@/theme/themes"
 
 const PREFS_STORAGE_KEY = "@liquidy/preferences_v1"
 
@@ -18,7 +18,7 @@ interface StoredPreferences {
 }
 
 const DEFAULT_PREFS: StoredPreferences = {
-  themeKey: "teal-violet",
+  themeKey: "dark",
   privacyOnLaunch: false,
   budgetAlertEnabled: true,
   budgetThreshold: 50000,
@@ -26,7 +26,7 @@ const DEFAULT_PREFS: StoredPreferences = {
 
 interface ThemeContextValue {
   themeKey: ThemeKey
-  theme: LiquidTheme
+  theme: AppTheme
   setThemeKey: (key: ThemeKey) => void
   isMasked: boolean
   setIsMasked: (masked: boolean) => void
@@ -55,7 +55,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         const parsed = JSON.parse(raw) as Partial<StoredPreferences>
         const next: StoredPreferences = {
           themeKey:
-            parsed.themeKey && parsed.themeKey in LIQUID_THEMES
+            parsed.themeKey === "light" || parsed.themeKey === "dark"
               ? parsed.themeKey
               : DEFAULT_PREFS.themeKey,
           privacyOnLaunch: Boolean(parsed.privacyOnLaunch),
@@ -125,7 +125,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     <ThemeContext.Provider
       value={{
         themeKey: prefs.themeKey,
-        theme: LIQUID_THEMES[prefs.themeKey],
+        theme: APP_THEMES[prefs.themeKey],
         setThemeKey,
         isMasked,
         setIsMasked,

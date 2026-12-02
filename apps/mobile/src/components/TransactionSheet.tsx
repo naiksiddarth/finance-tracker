@@ -12,7 +12,6 @@ import {
   TextInput,
   View,
 } from "react-native"
-import { LinearGradient } from "expo-linear-gradient"
 import { Calendar, Plus, Trash2, X } from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { CurrencySymbols } from "@finance-tracker/shared/constants/transactions"
@@ -27,7 +26,6 @@ import {
   useDeleteTransaction,
   useUpdateTransaction,
 } from "@/hooks/useTransactions"
-import { GLASS_TOKENS } from "@/theme/themes"
 import type { ApiTransaction } from "@/types/api"
 import { formatMoney } from "@/utils/format"
 
@@ -218,21 +216,30 @@ function TransactionSheetBody({
     deleteTx.isPending ||
     createCat.isPending
 
+  const inputStyle = [
+    styles.input,
+    {
+      borderColor: theme.border,
+      backgroundColor: theme.surfaceSubtle,
+      color: theme.textPrimary,
+    },
+  ]
+
   return (
     <View
       style={[
         styles.drawer,
-        { paddingBottom: Math.max(insets.bottom + 14, 24) },
+        {
+          paddingBottom: Math.max(insets.bottom + 14, 24),
+          backgroundColor: theme.modalSurface,
+          borderColor: theme.borderStrong,
+        },
       ]}
     >
-      <LinearGradient
-        colors={GLASS_TOKENS.drawerGradient}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={styles.handle} />
+      <View style={[styles.handle, { backgroundColor: theme.border }]} />
 
       <View style={styles.header}>
-        <Text style={styles.title}>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>
           {isEditing ? "Edit Transaction" : "Add Transaction"}
         </Text>
 
@@ -241,13 +248,28 @@ function TransactionSheetBody({
             <Pressable
               onPress={handleDelete}
               disabled={isBusy}
-              style={styles.iconBtn}
+              style={[
+                styles.iconBtn,
+                {
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
+                },
+              ]}
             >
-              <Trash2 size={17} color={GLASS_TOKENS.coral} />
+              <Trash2 size={17} color={theme.negative} />
             </Pressable>
           )}
-          <Pressable onPress={onClose} style={styles.iconBtn}>
-            <X size={18} color={GLASS_TOKENS.textPrimary} />
+          <Pressable
+            onPress={onClose}
+            style={[
+              styles.iconBtn,
+              {
+                backgroundColor: theme.surfaceSubtle,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <X size={18} color={theme.textPrimary} />
           </Pressable>
         </View>
       </View>
@@ -270,34 +292,42 @@ function TransactionSheetBody({
         )}
 
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>Amount ({currency})</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            Amount ({currency})
+          </Text>
           <View style={styles.amountBox}>
-            <Text style={styles.currencyPrefix}>{symbol}</Text>
+            <Text style={[styles.currencyPrefix, { color: theme.textMuted }]}>
+              {symbol}
+            </Text>
             <TextInput
               value={amountText}
               onChangeText={setAmountText}
               placeholder="0.00"
-              placeholderTextColor="rgba(226, 232, 240, 0.42)"
+              placeholderTextColor={theme.placeholder}
               keyboardType="decimal-pad"
-              style={[styles.input, styles.amountInput]}
+              style={[...inputStyle, styles.amountInput]}
             />
           </View>
         </View>
 
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>Description / Merchant</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            Description / Merchant
+          </Text>
           <TextInput
             value={description}
             onChangeText={setDescription}
             placeholder="e.g., Blue Tokai Coffee • UPI"
-            placeholderTextColor="rgba(226, 232, 240, 0.42)"
+            placeholderTextColor={theme.placeholder}
             maxLength={80}
-            style={styles.input}
+            style={inputStyle}
           />
         </View>
 
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>Account</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            Account
+          </Text>
           <View style={styles.chipGrid}>
             {accounts.map((acc) => {
               const active = acc._id === accountId
@@ -305,10 +335,26 @@ function TransactionSheetBody({
                 <Pressable
                   key={acc._id}
                   onPress={() => setSelectedAccountId(acc._id)}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[
+                    styles.chip,
+                    active
+                      ? {
+                          backgroundColor: theme.primaryBg,
+                          borderColor: theme.primaryBg,
+                        }
+                      : {
+                          backgroundColor: theme.surfaceSubtle,
+                          borderColor: theme.border,
+                        },
+                  ]}
                 >
                   <Text
-                    style={[styles.chipText, active && styles.chipTextActive]}
+                    style={[
+                      styles.chipText,
+                      {
+                        color: active ? theme.primaryText : theme.textSecondary,
+                      },
+                    ]}
                   >
                     {acc.name}
                   </Text>
@@ -320,13 +366,20 @@ function TransactionSheetBody({
 
         <View style={styles.fieldGroup}>
           <View style={styles.catLabelRow}>
-            <Text style={styles.fieldLabel}>Category</Text>
+            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+              Category
+            </Text>
             <Pressable
               onPress={() => setAddingCat((prev) => !prev)}
-              style={styles.addCatToggle}
+              style={[
+                styles.addCatToggle,
+                { backgroundColor: theme.primaryBg },
+              ]}
             >
-              <Plus size={13} color="#2dd4bf" />
-              <Text style={styles.addCatText}>New</Text>
+              <Plus size={13} color={theme.primaryText} />
+              <Text style={[styles.addCatText, { color: theme.primaryText }]}>
+                New
+              </Text>
             </Pressable>
           </View>
 
@@ -336,14 +389,18 @@ function TransactionSheetBody({
                 value={newCatName}
                 onChangeText={setNewCatName}
                 placeholder="Category name..."
-                placeholderTextColor="rgba(226, 232, 240, 0.42)"
-                style={[styles.input, styles.newCatInput]}
+                placeholderTextColor={theme.placeholder}
+                style={[...inputStyle, styles.newCatInput]}
               />
               <Pressable
                 onPress={() => void handleCreateQuickCategory()}
-                style={styles.newCatBtn}
+                style={[styles.newCatBtn, { backgroundColor: theme.primaryBg }]}
               >
-                <Text style={styles.newCatBtnText}>Add</Text>
+                <Text
+                  style={[styles.newCatBtnText, { color: theme.primaryText }]}
+                >
+                  Add
+                </Text>
               </Pressable>
             </View>
           )}
@@ -355,10 +412,26 @@ function TransactionSheetBody({
                 <Pressable
                   key={cat._id}
                   onPress={() => setSelectedCategoryId(cat._id)}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[
+                    styles.chip,
+                    active
+                      ? {
+                          backgroundColor: theme.primaryBg,
+                          borderColor: theme.primaryBg,
+                        }
+                      : {
+                          backgroundColor: theme.surfaceSubtle,
+                          borderColor: theme.border,
+                        },
+                  ]}
                 >
                   <Text
-                    style={[styles.chipText, active && styles.chipTextActive]}
+                    style={[
+                      styles.chipText,
+                      {
+                        color: active ? theme.primaryText : theme.textSecondary,
+                      },
+                    ]}
                   >
                     {cat.name}
                   </Text>
@@ -369,11 +442,21 @@ function TransactionSheetBody({
         </View>
 
         <View style={styles.fieldGroup}>
-          <Text style={styles.fieldLabel}>Date</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+            Date
+          </Text>
           <View style={styles.dateRow}>
-            <View style={styles.dateBadge}>
-              <Calendar size={14} color={GLASS_TOKENS.textSecondary} />
-              <Text style={styles.dateText}>
+            <View
+              style={[
+                styles.dateBadge,
+                {
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Calendar size={14} color={theme.textSecondary} />
+              <Text style={[styles.dateText, { color: theme.textPrimary }]}>
                 {txDate.toLocaleDateString("en-US", {
                   day: "2-digit",
                   month: "short",
@@ -383,25 +466,65 @@ function TransactionSheetBody({
             </View>
 
             <View style={styles.dateStepGroup}>
-              <Pressable onPress={() => shiftDateDays(-1)} style={styles.chip}>
-                <Text style={styles.chipText}>-1d</Text>
+              <Pressable
+                onPress={() => shiftDateDays(-1)}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: theme.surfaceSubtle,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: theme.textSecondary }]}>
+                  -1d
+                </Text>
               </Pressable>
               <Pressable
                 onPress={() => setTxDate(new Date())}
-                style={styles.chip}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: theme.surfaceSubtle,
+                    borderColor: theme.border,
+                  },
+                ]}
               >
-                <Text style={styles.chipText}>Today</Text>
+                <Text style={[styles.chipText, { color: theme.textSecondary }]}>
+                  Today
+                </Text>
               </Pressable>
-              <Pressable onPress={() => shiftDateDays(1)} style={styles.chip}>
-                <Text style={styles.chipText}>+1d</Text>
+              <Pressable
+                onPress={() => shiftDateDays(1)}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: theme.surfaceSubtle,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: theme.textSecondary }]}>
+                  +1d
+                </Text>
               </Pressable>
             </View>
           </View>
         </View>
 
         {errorMsg && (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{errorMsg}</Text>
+          <View
+            style={[
+              styles.errorBox,
+              {
+                backgroundColor: theme.negativeBg,
+                borderColor: theme.negativeBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.errorText, { color: theme.negative }]}>
+              {errorMsg}
+            </Text>
           </View>
         )}
 
@@ -409,24 +532,18 @@ function TransactionSheetBody({
           onPress={() => void handleSave()}
           disabled={isBusy}
           style={({ pressed }) => [
-            styles.submitWrap,
+            styles.submitBtn,
+            { backgroundColor: theme.primaryBg },
             pressed && { transform: [{ scale: 0.98 }] },
           ]}
         >
-          <LinearGradient
-            colors={theme.accentGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.submitBtn}
-          >
-            {isBusy ? (
-              <ActivityIndicator color="#ffffff" />
-            ) : (
-              <Text style={styles.submitText}>
-                {isEditing ? "Update Transaction" : "Save Transaction"}
-              </Text>
-            )}
-          </LinearGradient>
+          {isBusy ? (
+            <ActivityIndicator color={theme.primaryText} />
+          ) : (
+            <Text style={[styles.submitText, { color: theme.primaryText }]}>
+              {isEditing ? "Update Transaction" : "Save Transaction"}
+            </Text>
+          )}
         </Pressable>
       </ScrollView>
     </View>
@@ -438,6 +555,8 @@ export function TransactionSheet({
   editingTransaction,
   onClose,
 }: TransactionSheetProps) {
+  const { theme } = useLiquidTheme()
+
   return (
     <Modal
       visible={visible}
@@ -447,7 +566,7 @@ export function TransactionSheet({
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.backdrop}
+        style={[styles.backdrop, { backgroundColor: theme.modalBackdrop }]}
       >
         <Pressable style={styles.dismissArea} onPress={onClose} />
         {visible && (
@@ -465,7 +584,6 @@ export function TransactionSheet({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(3, 8, 18, 0.58)",
     justifyContent: "flex-end",
   },
   dismissArea: {
@@ -478,7 +596,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 1,
     borderBottomWidth: 0,
-    borderColor: "rgba(255, 255, 255, 0.22)",
     paddingTop: 12,
     paddingHorizontal: 18,
   },
@@ -486,7 +603,6 @@ const styles = StyleSheet.create({
     width: 42,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "rgba(255, 255, 255, 0.28)",
     alignSelf: "center",
     marginBottom: 14,
   },
@@ -499,7 +615,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: "700",
-    color: GLASS_TOKENS.textPrimary,
   },
   headerActions: {
     flexDirection: "row",
@@ -512,16 +627,14 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.10)",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.20)",
   },
   form: {
     gap: 13,
     paddingBottom: 10,
   },
   typeSwitch: {
-    width: 190,
+    alignSelf: "flex-start",
   },
   fieldGroup: {
     gap: 6,
@@ -529,7 +642,6 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 12,
     fontWeight: "600",
-    color: GLASS_TOKENS.textSecondary,
   },
   amountBox: {
     position: "relative",
@@ -541,16 +653,12 @@ const styles = StyleSheet.create({
     zIndex: 1,
     fontSize: 17,
     fontWeight: "700",
-    color: GLASS_TOKENS.textSecondary,
   },
   input: {
     paddingHorizontal: 13,
     paddingVertical: 11,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.18)",
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
-    color: "#ffffff",
     fontSize: 14.5,
   },
   amountInput: {
@@ -569,20 +677,10 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 9999,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.16)",
-    backgroundColor: "rgba(255, 255, 255, 0.07)",
-  },
-  chipActive: {
-    backgroundColor: "rgba(255, 255, 255, 0.20)",
-    borderColor: "rgba(255, 255, 255, 0.42)",
   },
   chipText: {
     fontSize: 12,
-    fontWeight: "600",
-    color: GLASS_TOKENS.textSecondary,
-  },
-  chipTextActive: {
-    color: "#ffffff",
+    fontWeight: "700",
   },
   catLabelRow: {
     flexDirection: "row",
@@ -593,13 +691,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: 9999,
-    backgroundColor: "rgba(45, 212, 191, 0.14)",
   },
   addCatText: {
-    color: "#2dd4bf",
     fontSize: 11.5,
     fontWeight: "700",
   },
@@ -616,12 +712,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 12,
-    backgroundColor: "rgba(45, 212, 191, 0.28)",
-    borderWidth: 1,
-    borderColor: "rgba(110, 231, 183, 0.45)",
   },
   newCatBtnText: {
-    color: "#ffffff",
     fontSize: 12.5,
     fontWeight: "700",
   },
@@ -638,12 +730,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
   },
   dateText: {
-    color: GLASS_TOKENS.textPrimary,
     fontSize: 12.5,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
@@ -655,28 +744,20 @@ const styles = StyleSheet.create({
   errorBox: {
     padding: 10,
     borderRadius: 12,
-    backgroundColor: GLASS_TOKENS.coralBg,
     borderWidth: 1,
-    borderColor: GLASS_TOKENS.coralBorder,
   },
   errorText: {
-    color: GLASS_TOKENS.coral,
     fontSize: 12,
     fontWeight: "600",
   },
-  submitWrap: {
-    marginTop: 4,
-  },
   submitBtn: {
+    marginTop: 4,
     paddingVertical: 14,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.36)",
     alignItems: "center",
     justifyContent: "center",
   },
   submitText: {
-    color: "#ffffff",
     fontSize: 15,
     fontWeight: "700",
   },

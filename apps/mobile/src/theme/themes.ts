@@ -1,61 +1,104 @@
-export type ThemeKey = "teal-violet" | "aurora-emerald" | "warm-slate"
+export type ThemeKey = "dark" | "light"
 
-export interface LiquidTheme {
+export interface AppTheme {
   key: ThemeKey
   label: string
+  isDark: boolean
+  statusBarStyle: "light" | "dark"
   bgBase: string
-  bgGradient: [string, string]
-  accentGradient: [string, string]
-  swatchColors: [string, string]
+  surface: string
+  surfaceStrong: string
+  surfaceSubtle: string
+  modalSurface: string
+  modalBackdrop: string
+  border: string
+  borderStrong: string
+  textPrimary: string
+  textSecondary: string
+  textMuted: string
+  placeholder: string
+  primaryBg: string
+  primaryText: string
+  segmentTrackBg: string
+  segmentThumbBg: string
+  segmentActiveText: string
+  segmentInactiveText: string
+  positive: string
+  positiveBg: string
+  positiveBorder: string
+  negative: string
+  negativeBg: string
+  negativeBorder: string
+  toastBg: string
+  toastText: string
+  spinnerColor: string
 }
 
-export const LIQUID_THEMES: Record<ThemeKey, LiquidTheme> = {
-  "teal-violet": {
-    key: "teal-violet",
-    label: "Teal & Violet",
-    bgBase: "#071019",
-    bgGradient: ["#0d1926", "#060d15"],
-    accentGradient: ["rgba(45, 212, 191, 0.92)", "rgba(139, 92, 246, 0.92)"],
-    swatchColors: ["#14b8a6", "#7c3aed"],
+export const APP_THEMES: Record<ThemeKey, AppTheme> = {
+  dark: {
+    key: "dark",
+    label: "Dark",
+    isDark: true,
+    statusBarStyle: "light",
+    bgBase: "#000000",
+    surface: "#0F0F11",
+    surfaceStrong: "#18181B",
+    surfaceSubtle: "#18181B",
+    modalSurface: "#121215",
+    modalBackdrop: "rgba(0, 0, 0, 0.82)",
+    border: "#27272A",
+    borderStrong: "#52525B",
+    textPrimary: "#FFFFFF",
+    textSecondary: "#E4E4E7",
+    textMuted: "#A1A1AA",
+    placeholder: "#71717A",
+    primaryBg: "#FFFFFF",
+    primaryText: "#000000",
+    segmentTrackBg: "#18181B",
+    segmentThumbBg: "#FFFFFF",
+    segmentActiveText: "#000000",
+    segmentInactiveText: "#A1A1AA",
+    positive: "#4ADE80",
+    positiveBg: "rgba(74, 222, 128, 0.14)",
+    positiveBorder: "rgba(74, 222, 128, 0.36)",
+    negative: "#F87171",
+    negativeBg: "rgba(248, 113, 113, 0.14)",
+    negativeBorder: "rgba(248, 113, 113, 0.36)",
+    toastBg: "#FFFFFF",
+    toastText: "#000000",
+    spinnerColor: "#FFFFFF",
   },
-  "aurora-emerald": {
-    key: "aurora-emerald",
-    label: "Aurora Mint",
-    bgBase: "#061312",
-    bgGradient: ["#0b1c1b", "#050e0e"],
-    accentGradient: ["rgba(52, 211, 153, 0.92)", "rgba(34, 211, 238, 0.90)"],
-    swatchColors: ["#10b981", "#06b6d4"],
+  light: {
+    key: "light",
+    label: "Light",
+    isDark: false,
+    statusBarStyle: "dark",
+    bgBase: "#F4F4F5",
+    surface: "#FFFFFF",
+    surfaceStrong: "#FFFFFF",
+    surfaceSubtle: "#F4F4F5",
+    modalSurface: "#FFFFFF",
+    modalBackdrop: "rgba(0, 0, 0, 0.52)",
+    border: "#D4D4D8",
+    borderStrong: "#18181B",
+    textPrimary: "#000000",
+    textSecondary: "#18181B",
+    textMuted: "#52525B",
+    placeholder: "#71717A",
+    primaryBg: "#000000",
+    primaryText: "#FFFFFF",
+    segmentTrackBg: "#E4E4E7",
+    segmentThumbBg: "#000000",
+    segmentActiveText: "#FFFFFF",
+    segmentInactiveText: "#3F3F46",
+    positive: "#15803D",
+    positiveBg: "#DCFCE7",
+    positiveBorder: "#86EFAC",
+    negative: "#B91C1C",
+    negativeBg: "#FEE2E2",
+    negativeBorder: "#FCA5A5",
+    toastBg: "#000000",
+    toastText: "#FFFFFF",
+    spinnerColor: "#000000",
   },
-  "warm-slate": {
-    key: "warm-slate",
-    label: "Warm Slate",
-    bgBase: "#0f172a",
-    bgGradient: ["#172236", "#0b1120"],
-    accentGradient: ["rgba(148, 163, 184, 0.88)", "rgba(167, 139, 250, 0.92)"],
-    swatchColors: ["#64748b", "#8b5cf6"],
-  },
-}
-
-export const GLASS_TOKENS = {
-  textPrimary: "#f8fafc",
-  textSecondary: "rgba(241, 245, 249, 0.74)",
-  textMuted: "rgba(226, 232, 240, 0.56)",
-  border: "rgba(255, 255, 255, 0.18)",
-  borderSoft: "rgba(255, 255, 255, 0.12)",
-  borderStrong: "rgba(255, 255, 255, 0.30)",
-  surfaceGradient: [
-    "rgba(255, 255, 255, 0.11)",
-    "rgba(255, 255, 255, 0.04)",
-  ] as const,
-  surfaceStrongGradient: [
-    "rgba(255, 255, 255, 0.16)",
-    "rgba(255, 255, 255, 0.06)",
-  ] as const,
-  drawerGradient: ["#1b263b", "#0f172a"] as const,
-  mint: "#6ee7b7",
-  mintBg: "rgba(16, 185, 129, 0.18)",
-  mintBorder: "rgba(110, 231, 183, 0.34)",
-  coral: "#fda4af",
-  coralBg: "rgba(244, 63, 94, 0.18)",
-  coralBorder: "rgba(253, 164, 175, 0.34)",
 }
