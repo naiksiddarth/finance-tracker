@@ -7,8 +7,8 @@ import { ApiError } from "@/api/api-error"
 import { API_BASE_URL } from "@/api/config"
 import type { ApiEnvelope, User } from "@/types/api"
 
-const ACCESS_TOKEN_KEY = "liquidy_access_token"
-const REFRESH_TOKEN_KEY = "liquidy_refresh_token"
+const ACCESS_TOKEN_KEY = "prism_access_token"
+const REFRESH_TOKEN_KEY = "prism_refresh_token"
 
 let accessTokenMemory: string | null = null
 let refreshTokenMemory: string | null = null

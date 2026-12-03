@@ -1,6 +1,8 @@
 import Constants from "expo-constants"
 import { Platform } from "react-native"
 
+const HOSTED_API_BASE_URL = "https://prism.siddarthnaik.dev/api"
+
 function resolveDevHostUrl(): string {
   const hostUri =
     Constants.expoConfig?.hostUri ??
@@ -27,5 +29,9 @@ function resolveDevHostUrl(): string {
 const envBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim()
 
 export const API_BASE_URL = (
-  envBaseUrl && envBaseUrl.length > 0 ? envBaseUrl : resolveDevHostUrl()
+  envBaseUrl && envBaseUrl.length > 0
+    ? envBaseUrl
+    : __DEV__
+      ? resolveDevHostUrl()
+      : HOSTED_API_BASE_URL
 ).replace(/\/+$/, "")

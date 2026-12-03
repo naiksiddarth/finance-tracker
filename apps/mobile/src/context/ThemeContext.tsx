@@ -8,7 +8,7 @@ import React, {
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { APP_THEMES, type AppTheme, type ThemeKey } from "@/theme/themes"
 
-const PREFS_STORAGE_KEY = "@liquidy/preferences_v1"
+const PREFS_STORAGE_KEY = "@prism/preferences_v1"
 
 interface StoredPreferences {
   themeKey: ThemeKey

@@ -17,7 +17,7 @@ interface SplitItem {
   settled: boolean
 }
 
-const SPLITS_STORAGE_KEY = "@liquidy/splits_v1"
+const SPLITS_STORAGE_KEY = "@prism/splits_v1"
 
 const INITIAL_SPLITS: SplitItem[] = [
   {

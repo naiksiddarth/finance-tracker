@@ -106,7 +106,7 @@ export function AuthScreen() {
               style={[styles.brandDot, { backgroundColor: theme.textPrimary }]}
             />
             <Text style={[styles.brandName, { color: theme.textSecondary }]}>
-              Liquidy
+              Prism
             </Text>
           </View>
 
