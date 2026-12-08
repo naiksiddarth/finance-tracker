@@ -549,10 +549,6 @@ export function BudgetsScreen({ onBack, initialMonth }: BudgetsScreenProps) {
     )
   }
 
-  const overallStatus = summary
-    ? getStatusVisual(summary.overall.status, theme.isDark, theme)
-    : null
-
   const draftPctSum = useMemo(() => {
     const sum =
       Number(draftNeed || 0) + Number(draftWant || 0) + Number(draftSaving || 0)
@@ -661,74 +657,13 @@ export function BudgetsScreen({ onBack, initialMonth }: BudgetsScreenProps) {
             />
           }
         >
-          {/* Overall + 50/30/20 Overview Card */}
+          {/* 50/30/20 Overview Card */}
           <GlassCard borderRadius={22} contentStyle={styles.overviewCard}>
-            <View style={styles.overviewHeader}>
-              <View>
-                <Text
-                  style={[styles.overviewEyebrow, { color: theme.textMuted }]}
-                >
-                  Monthly Spend vs Limit
-                </Text>
-                <Text
-                  style={[styles.overviewAmount, { color: theme.textPrimary }]}
-                >
-                  {formatAmount(summary.overall.spent)}{" "}
-                  <Text
-                    style={[styles.overviewLimit, { color: theme.textMuted }]}
-                  >
-                    / {formatAmount(summary.overall.limit)}
-                  </Text>
-                </Text>
-              </View>
-
-              {overallStatus && (
-                <View
-                  style={[
-                    styles.statusPill,
-                    {
-                      backgroundColor: overallStatus.bg,
-                      borderColor: overallStatus.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusPillText,
-                      { color: overallStatus.color },
-                    ]}
-                  >
-                    {overallStatus.label} • {summary.overall.pctUsed}%
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            <View
-              style={[
-                styles.overallTrack,
-                { backgroundColor: theme.surfaceSubtle },
-              ]}
-            >
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${Math.min(Math.max(summary.overall.pctUsed, 0), 100)}%`,
-                    backgroundColor: overallStatus?.color ?? theme.positive,
-                  },
-                ]}
-              />
-            </View>
-
             <View style={styles.incomeMetaRow}>
               <Text style={[styles.incomeMeta, { color: theme.textMuted }]}>
                 {summary.monthlyIncomeTarget !== null
                   ? `Target income: ${formatAmount(summary.monthlyIncomeTarget)} (Actual: ${formatAmount(summary.actualIncome)})`
                   : `Month income: ${formatAmount(summary.actualIncome)}`}
-              </Text>
-              <Text style={[styles.incomeMeta, { color: theme.textMuted }]}>
-                Alert ≥ {summary.alertThresholdPct}%
               </Text>
             </View>
 
@@ -1299,49 +1234,11 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 18,
   },
-  overviewHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: 10,
-  },
-  overviewEyebrow: {
-    fontSize: 12,
-    fontWeight: "600",
-    marginBottom: 4,
-  },
-  overviewAmount: {
-    fontSize: 22,
-    fontWeight: "800",
-    fontVariant: ["tabular-nums"],
-  },
-  overviewLimit: {
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  statusPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 9999,
-    borderWidth: 1,
-  },
-  statusPillText: {
-    fontSize: 11.5,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
-  },
-  overallTrack: {
-    height: 8,
-    borderRadius: 9999,
-    overflow: "hidden",
-    marginTop: 12,
-  },
   incomeMetaRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     gap: 8,
-    marginTop: 8,
   },
   incomeMeta: {
     fontSize: 11.5,
