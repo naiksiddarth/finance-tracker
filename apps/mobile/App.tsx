@@ -14,8 +14,10 @@ import { GlassToast } from "@/components/ui/GlassToast"
 import { AuthProvider, useAuth } from "@/context/AuthContext"
 import { ThemeProvider, useLiquidTheme } from "@/context/ThemeContext"
 import { AccountsScreen } from "@/screens/AccountsScreen"
+import { AppearanceScreen } from "@/screens/AppearanceScreen"
 import { AuthScreen } from "@/screens/AuthScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
+import { ManageCategoriesScreen } from "@/screens/ManageCategoriesScreen"
 import { SettingsScreen } from "@/screens/SettingsScreen"
 import { SplitScreen } from "@/screens/SplitScreen"
 import { UpdateProfileScreen } from "@/screens/UpdateProfileScreen"
@@ -34,7 +36,9 @@ function AppShell() {
   const { isAuthenticated, isInitialized } = useAuth()
   const { theme } = useLiquidTheme()
   const [activeTab, setActiveTab] = useState<TabRoute>("home")
-  const [profileScreenOpen, setProfileScreenOpen] = useState(false)
+  const [settingsSubView, setSettingsSubView] = useState<
+    "main" | "profile" | "categories" | "appearance"
+  >("main")
   const [sheetVisible, setSheetVisible] = useState(false)
   const [editingTx, setEditingTx] = useState<ApiTransaction | null>(null)
 
@@ -62,20 +66,28 @@ function AppShell() {
           {activeTab === "accounts" && <AccountsScreen />}
           {activeTab === "split" && <SplitScreen />}
           {activeTab === "settings" &&
-            (profileScreenOpen ? (
-              <UpdateProfileScreen onBack={() => setProfileScreenOpen(false)} />
+            (settingsSubView === "profile" ? (
+              <UpdateProfileScreen onBack={() => setSettingsSubView("main")} />
+            ) : settingsSubView === "categories" ? (
+              <ManageCategoriesScreen
+                onBack={() => setSettingsSubView("main")}
+              />
+            ) : settingsSubView === "appearance" ? (
+              <AppearanceScreen onBack={() => setSettingsSubView("main")} />
             ) : (
               <SettingsScreen
-                onOpenUpdateProfile={() => setProfileScreenOpen(true)}
+                onOpenUpdateProfile={() => setSettingsSubView("profile")}
+                onOpenManageCategories={() => setSettingsSubView("categories")}
+                onOpenAppearance={() => setSettingsSubView("appearance")}
               />
             ))}
 
-          {!(activeTab === "settings" && profileScreenOpen) && (
+          {!(activeTab === "settings" && settingsSubView !== "main") && (
             <FloatingNavDock
               activeTab={activeTab}
               onChangeTab={(tab) => {
                 setActiveTab(tab)
-                setProfileScreenOpen(false)
+                setSettingsSubView("main")
               }}
               onPressAdd={() => {
                 setEditingTx(null)

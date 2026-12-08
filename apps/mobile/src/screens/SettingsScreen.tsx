@@ -7,37 +7,52 @@ import {
   Text,
   View,
 } from "react-native"
-import { ChevronRight, LogOut, Moon, Sun, UserPen } from "lucide-react-native"
+import {
+  ChevronRight,
+  LogOut,
+  Palette,
+  Tag,
+  UserPen,
+} from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { CurrencySymbols } from "@finance-tracker/shared/constants/transactions"
 import { GlassCard } from "@/components/ui/GlassCard"
 import { GlassPill } from "@/components/ui/GlassPill"
 import { useAuth } from "@/context/AuthContext"
 import { useLiquidTheme } from "@/context/ThemeContext"
-import { APP_THEMES, type ThemeKey } from "@/theme/themes"
+import { APP_THEMES } from "@/theme/themes"
 import { formatMoney } from "@/utils/format"
+import { HAPTIC_MODE_OPTIONS, triggerHaptic } from "@/utils/haptics"
 
 interface SettingsScreenProps {
   onOpenUpdateProfile: () => void
+  onOpenManageCategories: () => void
+  onOpenAppearance: () => void
 }
 
-export function SettingsScreen({ onOpenUpdateProfile }: SettingsScreenProps) {
+export function SettingsScreen({
+  onOpenUpdateProfile,
+  onOpenManageCategories,
+  onOpenAppearance,
+}: SettingsScreenProps) {
   const insets = useSafeAreaInsets()
   const { user, currency, logout } = useAuth()
   const {
     themeKey,
     theme,
-    setThemeKey,
     privacyOnLaunch,
     setPrivacyOnLaunch,
     budgetAlertEnabled,
     setBudgetAlertEnabled,
     budgetThreshold,
-    showToast,
+    hapticMode,
   } = useLiquidTheme()
 
   const displayName = user?.name || user?.username || "User"
   const avatarLetter = displayName.slice(0, 1).toUpperCase()
+  const hapticLabel =
+    HAPTIC_MODE_OPTIONS.find((item) => item.value === hapticMode)?.label ??
+    "Standard"
 
   return (
     <View style={styles.flex}>
@@ -82,70 +97,52 @@ export function SettingsScreen({ onOpenUpdateProfile }: SettingsScreenProps) {
           </GlassPill>
         </View>
 
-        {/* Appearance Picker */}
-        <GlassCard style={styles.groupCard} contentStyle={styles.groupContent}>
-          <Text style={[styles.sectionTitleSm, { color: theme.textPrimary }]}>
-            Appearance
-          </Text>
-          <View style={styles.themeGrid}>
-            {(Object.keys(APP_THEMES) as ThemeKey[]).map((key) => {
-              const item = APP_THEMES[key]
-              const active = key === themeKey
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => {
-                    setThemeKey(key)
-                    showToast(`${item.label} theme enabled`)
-                  }}
-                  style={[
-                    styles.themeChip,
-                    active
-                      ? {
-                          backgroundColor: theme.primaryBg,
-                          borderColor: theme.primaryBg,
-                        }
-                      : {
-                          backgroundColor: theme.surfaceSubtle,
-                          borderColor: theme.border,
-                        },
-                  ]}
-                >
-                  {key === "dark" ? (
-                    <Moon
-                      size={18}
-                      color={active ? theme.primaryText : theme.textPrimary}
-                    />
-                  ) : (
-                    <Sun
-                      size={18}
-                      color={active ? theme.primaryText : theme.textPrimary}
-                    />
-                  )}
-                  <Text
-                    style={[
-                      styles.themeLabel,
-                      {
-                        color: active ? theme.primaryText : theme.textSecondary,
-                      },
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              )
-            })}
-          </View>
-        </GlassCard>
-
-        {/* Account / Update Profile */}
+        {/* Theme & Haptics */}
         <Pressable
-          onPress={onOpenUpdateProfile}
-          style={({ pressed }) => [pressed && { transform: [{ scale: 0.99 }] }]}
+          onPress={() => {
+            triggerHaptic("selection")
+            onOpenAppearance()
+          }}
+          style={({ pressed }) => [pressed && { opacity: 0.78 }]}
         >
           <GlassCard
             style={styles.groupCard}
             contentStyle={styles.profileActionContent}
+          >
+            <View
+              style={[
+                styles.profileActionIcon,
+                {
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Palette size={18} color={theme.textPrimary} />
+            </View>
+            <View style={styles.settingTextCol}>
+              <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
+                Theme &amp; Haptics
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.settingDesc, { color: theme.textMuted }]}
+              >
+                {APP_THEMES[themeKey].label} theme • {hapticLabel} haptics
+              </Text>
+            </View>
+            <ChevronRight size={18} color={theme.textMuted} />
+          </GlassCard>
+        </Pressable>
+
+        {/* Account & Categories */}
+        <GlassCard style={styles.groupCard}>
+          <Pressable
+            onPress={onOpenUpdateProfile}
+            style={({ pressed }) => [
+              styles.profileActionContent,
+              pressed && { opacity: 0.75 },
+            ]}
           >
             <View
               style={[
@@ -170,8 +167,44 @@ export function SettingsScreen({ onOpenUpdateProfile }: SettingsScreenProps) {
               </Text>
             </View>
             <ChevronRight size={18} color={theme.textMuted} />
-          </GlassCard>
-        </Pressable>
+          </Pressable>
+
+          <View
+            style={[styles.menuDivider, { backgroundColor: theme.border }]}
+          />
+
+          <Pressable
+            onPress={onOpenManageCategories}
+            style={({ pressed }) => [
+              styles.profileActionContent,
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <View
+              style={[
+                styles.profileActionIcon,
+                {
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Tag size={18} color={theme.textPrimary} />
+            </View>
+            <View style={styles.settingTextCol}>
+              <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
+                Manage Categories
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.settingDesc, { color: theme.textMuted }]}
+              >
+                View and add expense or income categories
+              </Text>
+            </View>
+            <ChevronRight size={18} color={theme.textMuted} />
+          </Pressable>
+        </GlassCard>
 
         {/* Preferences */}
         <GlassCard style={styles.groupCard} contentStyle={styles.groupContent}>
@@ -186,7 +219,10 @@ export function SettingsScreen({ onOpenUpdateProfile }: SettingsScreenProps) {
             </View>
             <Switch
               value={privacyOnLaunch}
-              onValueChange={setPrivacyOnLaunch}
+              onValueChange={(next) => {
+                triggerHaptic("selection")
+                setPrivacyOnLaunch(next)
+              }}
               trackColor={{
                 false: theme.border,
                 true: theme.positive,
@@ -208,7 +244,10 @@ export function SettingsScreen({ onOpenUpdateProfile }: SettingsScreenProps) {
             </View>
             <Switch
               value={budgetAlertEnabled}
-              onValueChange={setBudgetAlertEnabled}
+              onValueChange={(next) => {
+                triggerHaptic("selection")
+                setBudgetAlertEnabled(next)
+              }}
               trackColor={{
                 false: theme.border,
                 true: theme.positive,
@@ -284,35 +323,16 @@ const styles = StyleSheet.create({
   groupContent: {
     padding: 16,
   },
-  sectionTitleSm: {
-    fontSize: 14.5,
-    fontWeight: "700",
-  },
-  themeGrid: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 12,
-  },
-  themeChip: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  themeLabel: {
-    fontSize: 13,
-    fontWeight: "700",
-  },
   profileActionContent: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  menuDivider: {
+    height: 1,
+    marginHorizontal: 16,
   },
   profileActionIcon: {
     width: 38,
