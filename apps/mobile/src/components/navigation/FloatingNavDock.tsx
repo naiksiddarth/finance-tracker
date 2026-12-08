@@ -7,7 +7,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native"
 import * as Haptics from "expo-haptics"
-import { Home, Plus, Settings, Users } from "lucide-react-native"
+import { Home, Plus, Settings, Users, Wallet } from "lucide-react-native"
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { GlassPill } from "@/components/ui/GlassPill"
 import { useLiquidTheme } from "@/context/ThemeContext"
 
-export type TabRoute = "home" | "split" | "settings"
+export type TabRoute = "home" | "accounts" | "split" | "settings"
 
 interface FloatingNavDockProps {
   activeTab: TabRoute
@@ -27,6 +27,7 @@ interface FloatingNavDockProps {
 
 const TABS: Array<{ key: TabRoute; label: string }> = [
   { key: "home", label: "Home" },
+  { key: "accounts", label: "Accounts" },
   { key: "split", label: "Split" },
   { key: "settings", label: "Settings" },
 ]
@@ -106,10 +107,13 @@ export function FloatingNavDock({
                 }}
                 style={styles.navItem}
               >
-                {tab.key === "home" && <Home size={20} color={color} />}
-                {tab.key === "split" && <Users size={20} color={color} />}
-                {tab.key === "settings" && <Settings size={20} color={color} />}
-                <Text style={[styles.navLabel, { color }]}>{tab.label}</Text>
+                {tab.key === "home" && <Home size={19} color={color} />}
+                {tab.key === "accounts" && <Wallet size={19} color={color} />}
+                {tab.key === "split" && <Users size={19} color={color} />}
+                {tab.key === "settings" && <Settings size={19} color={color} />}
+                <Text numberOfLines={1} style={[styles.navLabel, { color }]}>
+                  {tab.label}
+                </Text>
               </Pressable>
             )
           })}
@@ -176,7 +180,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   navLabel: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: "700",
   },
   fab: {

@@ -1,0 +1,1621 @@
+import React, { useMemo, useState } from "react"
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native"
+import {
+  Banknote,
+  ChevronDown,
+  Clock,
+  CreditCard,
+  Eye,
+  EyeOff,
+  Landmark,
+  Pencil,
+  Plus,
+  SlidersHorizontal,
+  Wallet,
+  X,
+} from "lucide-react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+import {
+  AccountType,
+  AccountTypeValues,
+} from "@finance-tracker/shared/constants/account"
+import { CurrencySymbols } from "@finance-tracker/shared/constants/transactions"
+import { ApiError } from "@/api/api-error"
+import {
+  ComingSoonModal,
+  ComingSoonOverlay,
+  type ComingSoonInfo,
+} from "@/components/ui/ComingSoonModal"
+import { GlassCard } from "@/components/ui/GlassCard"
+import { GlassPill } from "@/components/ui/GlassPill"
+import { SegmentedControl } from "@/components/ui/SegmentedControl"
+import { useAuth } from "@/context/AuthContext"
+import { useLiquidTheme } from "@/context/ThemeContext"
+import { useAccounts, useCreateAccount } from "@/hooks/useAccounts"
+import { useTransactions } from "@/hooks/useTransactions"
+import type { Account } from "@/types/api"
+import { formatMoney } from "@/utils/format"
+
+type AccountFilter = "all" | AccountType
+
+const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
+  bank: "Bank",
+  wallet: "Wallet",
+  cash: "Cash",
+  credit_card: "Credit Card",
+}
+
+const QUICK_INITIAL_AMOUNTS = [0, 5000, 25000, 100000]
+
+function getTypeAccentColor(type: AccountType, isDark: boolean): string {
+  if (isDark) {
+    switch (type) {
+      case "bank":
+        return "#38BDF8"
+      case "wallet":
+        return "#A78BFA"
+      case "cash":
+        return "#4ADE80"
+      case "credit_card":
+        return "#F87171"
+    }
+  }
+
+  switch (type) {
+    case "bank":
+      return "#0284C7"
+    case "wallet":
+      return "#7C3AED"
+    case "cash":
+      return "#15803D"
+    case "credit_card":
+      return "#B91C1C"
+  }
+}
+
+function AccountTypeIcon({
+  type,
+  color,
+  size = 19,
+}: {
+  type: AccountType
+  color: string
+  size?: number
+}) {
+  switch (type) {
+    case "bank":
+      return <Landmark size={size} color={color} />
+    case "wallet":
+      return <Wallet size={size} color={color} />
+    case "cash":
+      return <Banknote size={size} color={color} />
+    case "credit_card":
+      return <CreditCard size={size} color={color} />
+  }
+}
+
+export function AccountsScreen() {
+  const insets = useSafeAreaInsets()
+  const { currency } = useAuth()
+  const { theme, isMasked, toggleMasked, showToast } = useLiquidTheme()
+  const symbol = CurrencySymbols[currency] ?? "₹"
+
+  const accountsQuery = useAccounts()
+  const transactionsQuery = useTransactions()
+  const createAccount = useCreateAccount()
+
+  const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data])
+  const transactions = useMemo(
+    () => transactionsQuery.data ?? [],
+    [transactionsQuery.data]
+  )
+
+  const [filter, setFilter] = useState<AccountFilter>("all")
+  const [showArchived, setShowArchived] = useState(false)
+  const [comingSoonInfo, setComingSoonInfo] = useState<ComingSoonInfo | null>(
+    null
+  )
+
+  // Add account modal state
+  const [addModalOpen, setAddModalOpen] = useState(false)
+  const [newName, setNewName] = useState("")
+  const [newType, setNewType] = useState<AccountType>(AccountType.BANK)
+  const [issuer, setIssuer] = useState("")
+  const [creditLimitText, setCreditLimitText] = useState("")
+  const [dueDayText, setDueDayText] = useState("")
+  const [formError, setFormError] = useState<string | null>(null)
+  const [modalComingSoon, setModalComingSoon] = useState<ComingSoonInfo | null>(
+    null
+  )
+
+  const statsByAccountId = useMemo(() => {
+    const map = new Map<string, { activityDelta: number; txCount: number }>()
+    for (const tx of transactions) {
+      const current = map.get(tx.account) ?? { activityDelta: 0, txCount: 0 }
+      const signed = tx.type === "credit" ? tx.amount : -tx.amount
+      map.set(tx.account, {
+        activityDelta: current.activityDelta + signed,
+        txCount: current.txCount + 1,
+      })
+    }
+    return map
+  }, [transactions])
+
+  const activeAccounts = useMemo(
+    () => accounts.filter((acc) => !acc.isArchived),
+    [accounts]
+  )
+  const archivedAccounts = useMemo(
+    () => accounts.filter((acc) => Boolean(acc.isArchived)),
+    [accounts]
+  )
+
+  const summary = useMemo(() => {
+    let netWorth = 0
+    let liquidTotal = 0
+    let creditDue = 0
+    const byType: Record<AccountType, number> = {
+      bank: 0,
+      wallet: 0,
+      cash: 0,
+      credit_card: 0,
+    }
+
+    for (const acc of activeAccounts) {
+      netWorth += acc.balance
+      if (acc.type === "credit_card") {
+        if (acc.balance < 0) {
+          creditDue += Math.abs(acc.balance)
+        } else {
+          liquidTotal += acc.balance
+        }
+      } else {
+        liquidTotal += acc.balance
+      }
+      byType[acc.type] += Math.max(0, acc.balance)
+    }
+
+    const positiveTotal = Object.values(byType).reduce((sum, v) => sum + v, 0)
+    const allocation = AccountTypeValues.filter((t) => byType[t] > 0).map(
+      (type) => ({
+        type,
+        label: ACCOUNT_TYPE_LABELS[type],
+        amount: byType[type],
+        pct:
+          positiveTotal > 0
+            ? Math.round((byType[type] / positiveTotal) * 100)
+            : 0,
+        color: getTypeAccentColor(type, theme.isDark),
+      })
+    )
+
+    return {
+      netWorth,
+      liquidTotal,
+      creditDue,
+      allocation,
+    }
+  }, [activeAccounts, theme.isDark])
+
+  const filteredAccounts = useMemo(() => {
+    if (filter === "all") return activeAccounts
+    return activeAccounts.filter((acc) => acc.type === filter)
+  }, [activeAccounts, filter])
+
+  const isRefreshing =
+    accountsQuery.isRefetching || transactionsQuery.isRefetching
+
+  const handleRefresh = () => {
+    void Promise.all([accountsQuery.refetch(), transactionsQuery.refetch()])
+  }
+
+  const openAddModal = () => {
+    setNewName("")
+    setNewType(filter === "all" ? AccountType.BANK : filter)
+    setIssuer("")
+    setCreditLimitText("")
+    setDueDayText("")
+    setFormError(null)
+    setModalComingSoon(null)
+    setAddModalOpen(true)
+  }
+
+  const closeAddModal = () => {
+    if (createAccount.isPending) return
+    setModalComingSoon(null)
+    setAddModalOpen(false)
+  }
+
+  const showInitialBalanceComingSoon = (insideAddModal = false) => {
+    const payload: ComingSoonInfo = {
+      title: "Initial Balance",
+      description:
+        "Setting or adjusting an account's opening balance requires backend support and is coming soon. New accounts currently start at 0.",
+    }
+    if (insideAddModal) {
+      setModalComingSoon(payload)
+    } else {
+      setComingSoonInfo(payload)
+    }
+  }
+
+  const handleCreateAccount = async () => {
+    const trimmedName = newName.trim()
+    if (!trimmedName) {
+      setFormError("Please enter an account name.")
+      return
+    }
+
+    setFormError(null)
+    const isCredit = newType === AccountType.CREDIT_CARD
+    const parsedLimit = Number(creditLimitText)
+    const parsedDueDay = parseInt(dueDayText, 10)
+
+    const creditCardDetails = isCredit
+      ? {
+          ...(issuer.trim() ? { issuer: issuer.trim() } : {}),
+          ...(Number.isFinite(parsedLimit) && parsedLimit > 0
+            ? { creditLimit: parsedLimit }
+            : {}),
+          ...(Number.isFinite(parsedDueDay) &&
+          parsedDueDay >= 1 &&
+          parsedDueDay <= 31
+            ? { paymentDueDay: parsedDueDay }
+            : {}),
+        }
+      : undefined
+
+    try {
+      await createAccount.mutateAsync({
+        name: trimmedName,
+        type: newType,
+        currency,
+        ...(creditCardDetails && Object.keys(creditCardDetails).length > 0
+          ? { creditCardDetails }
+          : {}),
+      })
+      setAddModalOpen(false)
+      showToast(`Added "${trimmedName}" account`)
+    } catch (err) {
+      setFormError(
+        err instanceof ApiError
+          ? err.getFriendlyMessage()
+          : "Could not create account."
+      )
+    }
+  }
+
+  const renderAccountCard = (acc: Account) => {
+    const stats = statsByAccountId.get(acc._id) ?? {
+      activityDelta: 0,
+      txCount: 0,
+    }
+    const derivedInitial = acc.balance - stats.activityDelta
+    const accentColor = getTypeAccentColor(acc.type, theme.isDark)
+    const isCredit = acc.type === "credit_card"
+    const creditLimit = acc.creditCardDetails?.creditLimit ?? 0
+    const dueDay = acc.creditCardDetails?.paymentDueDay
+    const issuerName = acc.creditCardDetails?.issuer?.trim()
+
+    const usedAmount = Math.max(0, -acc.balance)
+    const usedPct =
+      creditLimit > 0
+        ? Math.min(100, Math.round((usedAmount / creditLimit) * 100))
+        : 0
+    const availableCredit = Math.max(0, creditLimit - usedAmount)
+
+    const deltaSign =
+      stats.activityDelta > 0 ? "+" : stats.activityDelta < 0 ? "-" : ""
+    const activityText = isMasked
+      ? `${symbol} •••`
+      : `${deltaSign}${formatMoney(Math.abs(stats.activityDelta), acc.currency, false)}`
+
+    return (
+      <GlassCard
+        key={acc._id}
+        borderRadius={20}
+        style={acc.isArchived ? styles.archivedCard : undefined}
+        contentStyle={styles.accountCardContent}
+      >
+        <View style={styles.accountTopRow}>
+          <View
+            style={[
+              styles.accountBadge,
+              {
+                backgroundColor: theme.surfaceSubtle,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <AccountTypeIcon type={acc.type} color={accentColor} />
+          </View>
+
+          <View style={styles.accountInfo}>
+            <View style={styles.accountTitleRow}>
+              <Text
+                numberOfLines={1}
+                style={[styles.accountName, { color: theme.textPrimary }]}
+              >
+                {acc.name}
+              </Text>
+              <View
+                style={[
+                  styles.typePill,
+                  {
+                    backgroundColor: theme.surfaceSubtle,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.typePillText, { color: theme.textSecondary }]}
+                >
+                  {ACCOUNT_TYPE_LABELS[acc.type]}
+                </Text>
+              </View>
+            </View>
+
+            {issuerName ? (
+              <Text
+                numberOfLines={1}
+                style={[styles.issuerText, { color: theme.textMuted }]}
+              >
+                {issuerName}
+              </Text>
+            ) : null}
+
+            <View style={styles.submetaRow}>
+              <Text style={[styles.initialText, { color: theme.textMuted }]}>
+                Initial:{" "}
+                {isMasked
+                  ? `${symbol} ••••`
+                  : formatMoney(derivedInitial, acc.currency, false)}
+              </Text>
+              <View
+                style={[
+                  styles.deltaPill,
+                  {
+                    backgroundColor:
+                      stats.activityDelta > 0
+                        ? theme.positiveBg
+                        : stats.activityDelta < 0
+                          ? theme.negativeBg
+                          : theme.surfaceSubtle,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.deltaText,
+                    {
+                      color:
+                        stats.activityDelta > 0
+                          ? theme.positive
+                          : stats.activityDelta < 0
+                            ? theme.negative
+                            : theme.textMuted,
+                    },
+                  ]}
+                >
+                  Activity {activityText}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.balanceCol}>
+            <Text
+              style={[
+                styles.accountBalance,
+                {
+                  color:
+                    acc.balance < 0
+                      ? theme.negative
+                      : isCredit
+                        ? theme.textPrimary
+                        : acc.balance > 0
+                          ? theme.positive
+                          : theme.textPrimary,
+                },
+              ]}
+            >
+              {isMasked
+                ? `${symbol} •••••`
+                : formatMoney(acc.balance, acc.currency, true)}
+            </Text>
+            <Text style={[styles.txCountText, { color: theme.textMuted }]}>
+              {stats.txCount} {stats.txCount === 1 ? "txn" : "txns"}
+            </Text>
+          </View>
+        </View>
+
+        {isCredit && creditLimit > 0 && (
+          <View
+            style={[
+              styles.utilizationBox,
+              {
+                backgroundColor: theme.surfaceSubtle,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <View style={styles.utilizationMeta}>
+              <Text
+                style={[styles.utilizationText, { color: theme.textMuted }]}
+              >
+                Used{" "}
+                {isMasked
+                  ? `${symbol} •••`
+                  : formatMoney(usedAmount, acc.currency, false)}{" "}
+                ({usedPct}%)
+              </Text>
+              <Text
+                style={[styles.utilizationText, { color: theme.textMuted }]}
+              >
+                Avail{" "}
+                {isMasked
+                  ? `${symbol} •••`
+                  : formatMoney(availableCredit, acc.currency, false)}
+                {dueDay ? ` • Due ${dueDay}` : ""}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.utilizationTrack,
+                { backgroundColor: theme.border },
+              ]}
+            >
+              <View
+                style={[
+                  styles.utilizationFill,
+                  {
+                    width: `${usedPct}%`,
+                    backgroundColor: accentColor,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        )}
+
+        <View style={[styles.actionsStrip, { borderTopColor: theme.border }]}>
+          <View style={styles.actionBtnGroup}>
+            <Pressable
+              onPress={() => showInitialBalanceComingSoon(false)}
+              style={({ pressed }) => [
+                styles.actionChip,
+                {
+                  backgroundColor: theme.positiveBg,
+                  borderColor: theme.positiveBorder,
+                },
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <SlidersHorizontal size={12} color={theme.positive} />
+              <Text style={[styles.actionChipText, { color: theme.positive }]}>
+                Set Initial Balance
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() =>
+                setComingSoonInfo({
+                  title: "Edit & Archive Accounts",
+                  description:
+                    "Editing account details and archiving accounts requires backend support and is coming soon.",
+                })
+              }
+              style={({ pressed }) => [
+                styles.actionChip,
+                {
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
+                },
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <Pencil size={12} color={theme.textSecondary} />
+              <Text
+                style={[styles.actionChipText, { color: theme.textSecondary }]}
+              >
+                Edit
+              </Text>
+            </Pressable>
+          </View>
+
+          {acc.isArchived && (
+            <Pressable
+              onPress={() =>
+                setComingSoonInfo({
+                  title: "Restore Account",
+                  description:
+                    "Archiving and restoring accounts requires backend support and is coming soon.",
+                })
+              }
+              style={({ pressed }) => [
+                styles.actionChip,
+                {
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
+                },
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <Text
+                style={[styles.actionChipText, { color: theme.textSecondary }]}
+              >
+                Restore
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      </GlassCard>
+    )
+  }
+
+  return (
+    <View
+      style={[styles.container, { paddingTop: Math.max(insets.top + 8, 20) }]}
+    >
+      {/* Header */}
+      <View style={styles.header}>
+        <View>
+          <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Balances &amp; Liquidity
+          </Text>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>
+            Accounts
+          </Text>
+        </View>
+
+        <View style={styles.headerActions}>
+          <Pressable
+            onPress={toggleMasked}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isMasked ? "Show account balances" : "Hide account balances"
+            }
+            style={({ pressed }) => [
+              styles.eyeBtn,
+              {
+                backgroundColor: theme.surfaceStrong,
+                borderColor: theme.border,
+              },
+              pressed && { transform: [{ scale: 0.92 }] },
+            ]}
+          >
+            {isMasked ? (
+              <EyeOff size={18} color={theme.textPrimary} />
+            ) : (
+              <Eye size={18} color={theme.textPrimary} />
+            )}
+          </Pressable>
+
+          <GlassPill onPress={openAddModal} contentStyle={styles.addBtnContent}>
+            <Plus size={14} color={theme.textPrimary} strokeWidth={2.5} />
+            <Text style={[styles.addBtnText, { color: theme.textPrimary }]}>
+              Add
+            </Text>
+          </GlassPill>
+        </View>
+      </View>
+
+      <FlatList
+        data={filteredAccounts}
+        keyExtractor={(item) => item._id}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          gap: 11,
+          paddingBottom: Math.max(insets.bottom + 94, 110),
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={theme.spinnerColor}
+            colors={[theme.primaryBg]}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.listHeaderWrap}>
+            {/* Total Net Balance Summary Card */}
+            <GlassCard
+              style={styles.summaryCard}
+              contentStyle={styles.summaryContent}
+            >
+              <View style={styles.summaryTop}>
+                <Text style={[styles.mutedCaption, { color: theme.textMuted }]}>
+                  Total Net Balance
+                </Text>
+                <GlassPill contentStyle={styles.countPillContent}>
+                  <Text
+                    style={[
+                      styles.countPillText,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    {activeAccounts.length} active
+                  </Text>
+                </GlassPill>
+              </View>
+
+              <Text style={[styles.netWorthText, { color: theme.textPrimary }]}>
+                {isMasked
+                  ? `${symbol} ••••••`
+                  : formatMoney(summary.netWorth, currency, true)}
+              </Text>
+
+              <View style={styles.metricsRow}>
+                <View
+                  style={[
+                    styles.metricBox,
+                    {
+                      backgroundColor: theme.surfaceSubtle,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.metricDot,
+                      { backgroundColor: theme.positive },
+                    ]}
+                  />
+                  <Text
+                    style={[styles.metricLabel, { color: theme.textMuted }]}
+                  >
+                    Liquid
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.metricValue, { color: theme.textPrimary }]}
+                  >
+                    {isMasked
+                      ? `${symbol} •••••`
+                      : formatMoney(summary.liquidTotal, currency, false)}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.metricBox,
+                    {
+                      backgroundColor: theme.surfaceSubtle,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.metricDot,
+                      { backgroundColor: theme.negative },
+                    ]}
+                  />
+                  <Text
+                    style={[styles.metricLabel, { color: theme.textMuted }]}
+                  >
+                    Credit Due
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.metricValue, { color: theme.textPrimary }]}
+                  >
+                    {isMasked
+                      ? `${symbol} ••••`
+                      : formatMoney(summary.creditDue, currency, false)}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Asset Allocation Bar */}
+              <View style={styles.allocationWrap}>
+                <View
+                  style={[
+                    styles.allocationTrack,
+                    { backgroundColor: theme.surfaceSubtle },
+                  ]}
+                >
+                  {summary.allocation.map((item) => (
+                    <View
+                      key={item.type}
+                      style={[
+                        styles.allocationSeg,
+                        {
+                          flex: Math.max(item.amount, 1),
+                          backgroundColor: item.color,
+                        },
+                      ]}
+                    />
+                  ))}
+                </View>
+
+                <View style={styles.allocationLegend}>
+                  {summary.allocation.length > 0 ? (
+                    summary.allocation.map((item) => (
+                      <View key={item.type} style={styles.legendItem}>
+                        <View
+                          style={[
+                            styles.legendDot,
+                            { backgroundColor: item.color },
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.legendText,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          {item.label} {item.pct}%
+                        </Text>
+                      </View>
+                    ))
+                  ) : (
+                    <Text
+                      style={[styles.mutedCaption, { color: theme.textMuted }]}
+                    >
+                      No positive asset balance yet
+                    </Text>
+                  )}
+                </View>
+              </View>
+            </GlassCard>
+
+            {/* Account Type Filter */}
+            <SegmentedControl<AccountFilter>
+              compact
+              equalWidth
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: "All" },
+                { value: AccountType.BANK, label: "Bank" },
+                { value: AccountType.WALLET, label: "Wallet" },
+                { value: AccountType.CASH, label: "Cash" },
+                { value: AccountType.CREDIT_CARD, label: "Card" },
+              ]}
+            />
+          </View>
+        }
+        ListEmptyComponent={
+          accountsQuery.isLoading && !accountsQuery.data ? (
+            <View style={styles.loadingWrap}>
+              <ActivityIndicator color={theme.spinnerColor} />
+            </View>
+          ) : (
+            <GlassCard borderRadius={18} contentStyle={styles.emptyCard}>
+              <Text style={[styles.emptyText, { color: theme.textMuted }]}>
+                No{" "}
+                {filter === "all"
+                  ? "active"
+                  : ACCOUNT_TYPE_LABELS[filter].toLowerCase()}{" "}
+                accounts yet. Tap + Add to create one.
+              </Text>
+            </GlassCard>
+          )
+        }
+        ListFooterComponent={
+          archivedAccounts.length > 0 ? (
+            <View style={styles.archivedSection}>
+              <Pressable
+                onPress={() => setShowArchived((prev) => !prev)}
+                style={[
+                  styles.archivedToggle,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.archivedToggleText,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  Archived Accounts ({archivedAccounts.length})
+                </Text>
+                <ChevronDown
+                  size={16}
+                  color={theme.textSecondary}
+                  style={
+                    showArchived
+                      ? { transform: [{ rotate: "180deg" }] }
+                      : undefined
+                  }
+                />
+              </Pressable>
+
+              {showArchived && (
+                <View style={styles.archivedList}>
+                  {archivedAccounts.map((acc) => renderAccountCard(acc))}
+                </View>
+              )}
+            </View>
+          ) : undefined
+        }
+        renderItem={({ item }) => renderAccountCard(item)}
+      />
+
+      {/* Add Account Modal */}
+      <Modal
+        visible={addModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={closeAddModal}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={[
+            styles.modalBackdrop,
+            { backgroundColor: theme.modalBackdrop },
+          ]}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeAddModal} />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.modalSurface,
+                borderColor: theme.borderStrong,
+              },
+            ]}
+          >
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.modalInner}
+            >
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                  Add Account
+                </Text>
+                <Pressable onPress={closeAddModal} hitSlop={8}>
+                  <X size={18} color={theme.textPrimary} />
+                </Pressable>
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text
+                  style={[styles.fieldLabel, { color: theme.textSecondary }]}
+                >
+                  Account Name
+                </Text>
+                <TextInput
+                  value={newName}
+                  onChangeText={(text) => {
+                    setNewName(text)
+                    if (formError) setFormError(null)
+                  }}
+                  placeholder="e.g., HDFC Savings or ICICI Coral"
+                  placeholderTextColor={theme.placeholder}
+                  maxLength={36}
+                  style={[
+                    styles.input,
+                    {
+                      borderColor: theme.border,
+                      backgroundColor: theme.surfaceSubtle,
+                      color: theme.textPrimary,
+                    },
+                  ]}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text
+                  style={[styles.fieldLabel, { color: theme.textSecondary }]}
+                >
+                  Account Type
+                </Text>
+                <View style={styles.chipRow}>
+                  {AccountTypeValues.map((type) => {
+                    const active = type === newType
+                    return (
+                      <Pressable
+                        key={type}
+                        onPress={() => setNewType(type)}
+                        style={[
+                          styles.typeChip,
+                          active
+                            ? {
+                                backgroundColor: theme.primaryBg,
+                                borderColor: theme.primaryBg,
+                              }
+                            : {
+                                backgroundColor: theme.surfaceSubtle,
+                                borderColor: theme.border,
+                              },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.typeChipText,
+                            {
+                              color: active
+                                ? theme.primaryText
+                                : theme.textSecondary,
+                            },
+                          ]}
+                        >
+                          {ACCOUNT_TYPE_LABELS[type]}
+                        </Text>
+                      </Pressable>
+                    )
+                  })}
+                </View>
+              </View>
+
+              {/* Initial Balance (Backend Not Available -> Coming Soon popup) */}
+              <View style={styles.fieldGroup}>
+                <View style={styles.fieldLabelRow}>
+                  <Text
+                    style={[styles.fieldLabel, { color: theme.textSecondary }]}
+                  >
+                    Initial Balance ({currency})
+                  </Text>
+                  <View
+                    style={[
+                      styles.soonPill,
+                      {
+                        backgroundColor: theme.surfaceSubtle,
+                        borderColor: theme.border,
+                      },
+                    ]}
+                  >
+                    <Clock size={10} color={theme.textMuted} />
+                    <Text
+                      style={[styles.soonPillText, { color: theme.textMuted }]}
+                    >
+                      Soon
+                    </Text>
+                  </View>
+                </View>
+
+                <Pressable
+                  onPress={() => showInitialBalanceComingSoon(true)}
+                  style={({ pressed }) => [
+                    styles.input,
+                    styles.comingSoonInputRow,
+                    {
+                      borderColor: theme.border,
+                      backgroundColor: theme.surfaceSubtle,
+                    },
+                    pressed && { opacity: 0.75 },
+                  ]}
+                >
+                  <Text
+                    style={[styles.comingSoonValue, { color: theme.textMuted }]}
+                  >
+                    {symbol} 0.00
+                  </Text>
+                  <Text
+                    style={[styles.comingSoonHint, { color: theme.textMuted }]}
+                  >
+                    Tap to set
+                  </Text>
+                </Pressable>
+
+                <View style={styles.chipRow}>
+                  {QUICK_INITIAL_AMOUNTS.map((amt) => (
+                    <Pressable
+                      key={amt}
+                      onPress={() => showInitialBalanceComingSoon(true)}
+                      style={[
+                        styles.quickChip,
+                        {
+                          backgroundColor: theme.surfaceSubtle,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.quickChipText,
+                          { color: theme.textMuted },
+                        ]}
+                      >
+                        {formatMoney(amt, currency, false)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+
+              {newType === AccountType.CREDIT_CARD && (
+                <View
+                  style={[
+                    styles.creditBox,
+                    {
+                      backgroundColor: theme.surfaceSubtle,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
+                  <View style={styles.fieldGroup}>
+                    <Text
+                      style={[
+                        styles.fieldLabel,
+                        { color: theme.textSecondary },
+                      ]}
+                    >
+                      Issuer / Card Note (optional)
+                    </Text>
+                    <TextInput
+                      value={issuer}
+                      onChangeText={setIssuer}
+                      placeholder="e.g., HDFC •••• 9014"
+                      placeholderTextColor={theme.placeholder}
+                      style={[
+                        styles.input,
+                        {
+                          borderColor: theme.border,
+                          backgroundColor: theme.modalSurface,
+                          color: theme.textPrimary,
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  <View style={styles.creditGrid}>
+                    <View style={[styles.fieldGroup, styles.creditColWide]}>
+                      <Text
+                        style={[
+                          styles.fieldLabel,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        Credit Limit ({symbol})
+                      </Text>
+                      <TextInput
+                        value={creditLimitText}
+                        onChangeText={setCreditLimitText}
+                        placeholder="150000"
+                        placeholderTextColor={theme.placeholder}
+                        keyboardType="numeric"
+                        style={[
+                          styles.input,
+                          {
+                            borderColor: theme.border,
+                            backgroundColor: theme.modalSurface,
+                            color: theme.textPrimary,
+                          },
+                        ]}
+                      />
+                    </View>
+
+                    <View style={[styles.fieldGroup, styles.creditColNarrow]}>
+                      <Text
+                        style={[
+                          styles.fieldLabel,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        Due Day
+                      </Text>
+                      <TextInput
+                        value={dueDayText}
+                        onChangeText={setDueDayText}
+                        placeholder="5"
+                        placeholderTextColor={theme.placeholder}
+                        keyboardType="number-pad"
+                        maxLength={2}
+                        style={[
+                          styles.input,
+                          {
+                            borderColor: theme.border,
+                            backgroundColor: theme.modalSurface,
+                            color: theme.textPrimary,
+                          },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                </View>
+              )}
+
+              {formError && (
+                <View
+                  style={[
+                    styles.errorBox,
+                    {
+                      backgroundColor: theme.negativeBg,
+                      borderColor: theme.negativeBorder,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.errorText, { color: theme.negative }]}>
+                    {formError}
+                  </Text>
+                </View>
+              )}
+
+              <Pressable
+                onPress={() => void handleCreateAccount()}
+                disabled={createAccount.isPending}
+                style={({ pressed }) => [
+                  styles.saveBtn,
+                  { backgroundColor: theme.primaryBg },
+                  pressed && { transform: [{ scale: 0.98 }] },
+                ]}
+              >
+                {createAccount.isPending ? (
+                  <ActivityIndicator color={theme.primaryText} />
+                ) : (
+                  <Text
+                    style={[styles.saveBtnText, { color: theme.primaryText }]}
+                  >
+                    Create Account
+                  </Text>
+                )}
+              </Pressable>
+            </ScrollView>
+          </View>
+
+          <ComingSoonOverlay
+            info={modalComingSoon}
+            onClose={() => setModalComingSoon(null)}
+          />
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <ComingSoonModal
+        info={comingSoonInfo}
+        onClose={() => setComingSoonInfo(null)}
+      />
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    paddingHorizontal: 18,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 16,
+  },
+  subtitle: {
+    fontSize: 13.5,
+    fontWeight: "500",
+  },
+  title: {
+    fontSize: 25,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+    marginTop: 2,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  eyeBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  addBtnContent: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    gap: 5,
+  },
+  addBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  listHeaderWrap: {
+    gap: 12,
+    marginBottom: 4,
+  },
+  summaryCard: {
+    marginBottom: 0,
+  },
+  summaryContent: {
+    padding: 18,
+    gap: 12,
+  },
+  summaryTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  mutedCaption: {
+    fontSize: 12,
+  },
+  countPillContent: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  countPillText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+  },
+  netWorthText: {
+    fontSize: 30,
+    fontWeight: "800",
+    letterSpacing: -0.8,
+    fontVariant: ["tabular-nums"],
+  },
+  metricsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  metricBox: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  metricDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  metricLabel: {
+    fontSize: 11.5,
+    fontWeight: "500",
+  },
+  metricValue: {
+    marginLeft: "auto",
+    fontSize: 12.5,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  allocationWrap: {
+    gap: 8,
+    marginTop: 2,
+  },
+  allocationTrack: {
+    flexDirection: "row",
+    gap: 3,
+    height: 7,
+    borderRadius: 9999,
+    overflow: "hidden",
+  },
+  allocationSeg: {
+    height: "100%",
+    borderRadius: 9999,
+  },
+  allocationLegend: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  legendDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  legendText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  archivedCard: {
+    opacity: 0.72,
+  },
+  accountCardContent: {
+    padding: 14,
+    gap: 11,
+  },
+  accountTopRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  accountBadge: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  accountInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  accountTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  accountName: {
+    fontSize: 14.5,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
+  typePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 9999,
+    borderWidth: 1,
+  },
+  typePillText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+  },
+  issuerText: {
+    fontSize: 11.5,
+  },
+  submetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 2,
+  },
+  initialText: {
+    fontSize: 11.5,
+    fontVariant: ["tabular-nums"],
+  },
+  deltaPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 9999,
+  },
+  deltaText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  balanceCol: {
+    alignItems: "flex-end",
+  },
+  accountBalance: {
+    fontSize: 15,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+  },
+  txCountText: {
+    marginTop: 2,
+    fontSize: 11,
+    fontVariant: ["tabular-nums"],
+  },
+  utilizationBox: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 6,
+  },
+  utilizationMeta: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  utilizationText: {
+    fontSize: 11,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  utilizationTrack: {
+    height: 5,
+    borderRadius: 9999,
+    overflow: "hidden",
+  },
+  utilizationFill: {
+    height: "100%",
+    borderRadius: 9999,
+  },
+  actionsStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  actionBtnGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  actionChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9999,
+    borderWidth: 1,
+  },
+  actionChipText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+  },
+  loadingWrap: {
+    paddingVertical: 40,
+    alignItems: "center",
+  },
+  emptyCard: {
+    paddingVertical: 28,
+    paddingHorizontal: 16,
+    alignItems: "center",
+  },
+  emptyText: {
+    fontSize: 13.5,
+    textAlign: "center",
+  },
+  archivedSection: {
+    marginTop: 6,
+    gap: 10,
+  },
+  archivedToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  archivedToggleText: {
+    fontSize: 12.5,
+    fontWeight: "600",
+  },
+  archivedList: {
+    gap: 11,
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxHeight: "86%",
+    borderRadius: 24,
+    overflow: "hidden",
+    borderWidth: 1,
+  },
+  modalInner: {
+    padding: 18,
+    gap: 12,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  fieldGroup: {
+    gap: 6,
+  },
+  fieldLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  soonPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 9999,
+    borderWidth: 1,
+  },
+  soonPillText: {
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  input: {
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+    fontSize: 14.5,
+  },
+  comingSoonInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  comingSoonValue: {
+    fontSize: 15,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  comingSoonHint: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 7,
+  },
+  typeChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 9999,
+    borderWidth: 1,
+  },
+  typeChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  quickChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 9999,
+    borderWidth: 1,
+  },
+  quickChipText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  creditBox: {
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    gap: 10,
+  },
+  creditGrid: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  creditColWide: {
+    flex: 1.5,
+  },
+  creditColNarrow: {
+    flex: 1,
+  },
+  errorBox: {
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  errorText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  saveBtn: {
+    marginTop: 4,
+    paddingVertical: 13,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveBtnText: {
+    fontSize: 14.5,
+    fontWeight: "700",
+  },
+})

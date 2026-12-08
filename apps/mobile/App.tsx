@@ -13,6 +13,7 @@ import { AmbientCanvas } from "@/components/ui/AmbientCanvas"
 import { GlassToast } from "@/components/ui/GlassToast"
 import { AuthProvider, useAuth } from "@/context/AuthContext"
 import { ThemeProvider, useLiquidTheme } from "@/context/ThemeContext"
+import { AccountsScreen } from "@/screens/AccountsScreen"
 import { AuthScreen } from "@/screens/AuthScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
 import { SettingsScreen } from "@/screens/SettingsScreen"
@@ -56,6 +57,7 @@ function AppShell() {
               }}
             />
           )}
+          {activeTab === "accounts" && <AccountsScreen />}
           {activeTab === "split" && <SplitScreen />}
           {activeTab === "settings" && <SettingsScreen />}
 

@@ -2,12 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { AccountType } from "@finance-tracker/shared/constants/account"
 import type { Currency } from "@finance-tracker/shared/constants/transactions"
 import { apiRequest } from "@/api/client"
-import type { Account, ApiEnvelope } from "@/types/api"
+import type { Account, ApiEnvelope, CreditCardDetails } from "@/types/api"
 
 export interface CreateAccountInput {
   name: string
   type: AccountType
   currency: Currency
+  creditCardDetails?: CreditCardDetails
 }
 
 export function useAccounts() {

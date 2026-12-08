@@ -36,6 +36,13 @@ export interface Category {
   type: CategoryType
 }
 
+export interface CreditCardDetails {
+  creditLimit?: number
+  billingCycleDay?: number
+  paymentDueDay?: number
+  issuer?: string
+}
+
 export interface Account {
   _id: string
   name: string
@@ -43,6 +50,7 @@ export interface Account {
   balance: number
   currency: Currency
   isArchived?: boolean
+  creditCardDetails?: CreditCardDetails
 }
 
 export interface ApiTransaction {
