@@ -20,6 +20,7 @@ import type {
   ApiEnvelope,
   LoginCredentials,
   RegisterPayload,
+  UpdateProfilePayload,
   User,
 } from "@/types/api"
 
@@ -39,6 +40,7 @@ interface AuthContextValue {
   register: (payload: RegisterPayload) => Promise<void>
   logout: () => Promise<void>
   updateCurrency: (currency: Currency) => Promise<void>
+  updateProfile: (payload: UpdateProfilePayload) => Promise<User>
   refreshUser: () => Promise<void>
 }
 
@@ -132,6 +134,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser((prev) => (prev ? { ...prev, currency } : prev))
   }, [])
 
+  const updateProfile = useCallback(async (payload: UpdateProfilePayload) => {
+    const response = await apiRequest<ApiEnvelope<User>>("/user", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    })
+    setUser(response.data)
+    return response.data
+  }, [])
+
   const refreshUser = useCallback(async () => {
     const response = await apiRequest<ApiEnvelope<User>>("/user")
     setUser(response.data)
@@ -149,6 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         register,
         logout,
         updateCurrency,
+        updateProfile,
         refreshUser,
       }}
     >

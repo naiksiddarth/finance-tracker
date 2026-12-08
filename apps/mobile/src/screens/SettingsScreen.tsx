@@ -7,14 +7,9 @@ import {
   Text,
   View,
 } from "react-native"
-import { LogOut, Moon, Sun } from "lucide-react-native"
+import { ChevronRight, LogOut, Moon, Sun, UserPen } from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import {
-  CurrencySymbols,
-  CurrencyValues,
-  type Currency,
-} from "@finance-tracker/shared/constants/transactions"
-import { ApiError } from "@/api/api-error"
+import { CurrencySymbols } from "@finance-tracker/shared/constants/transactions"
 import { GlassCard } from "@/components/ui/GlassCard"
 import { GlassPill } from "@/components/ui/GlassPill"
 import { useAuth } from "@/context/AuthContext"
@@ -22,9 +17,13 @@ import { useLiquidTheme } from "@/context/ThemeContext"
 import { APP_THEMES, type ThemeKey } from "@/theme/themes"
 import { formatMoney } from "@/utils/format"
 
-export function SettingsScreen() {
+interface SettingsScreenProps {
+  onOpenUpdateProfile: () => void
+}
+
+export function SettingsScreen({ onOpenUpdateProfile }: SettingsScreenProps) {
   const insets = useSafeAreaInsets()
-  const { user, currency, updateCurrency, logout } = useAuth()
+  const { user, currency, logout } = useAuth()
   const {
     themeKey,
     theme,
@@ -39,20 +38,6 @@ export function SettingsScreen() {
 
   const displayName = user?.name || user?.username || "User"
   const avatarLetter = displayName.slice(0, 1).toUpperCase()
-
-  const handleCurrencyChange = async (next: Currency) => {
-    if (next === currency) return
-    try {
-      await updateCurrency(next)
-      showToast(`Default currency set to ${next}`)
-    } catch (err) {
-      showToast(
-        err instanceof ApiError
-          ? err.getFriendlyMessage()
-          : "Could not update currency"
-      )
-    }
-  }
 
   return (
     <View style={styles.flex}>
@@ -77,7 +62,10 @@ export function SettingsScreen() {
             </Text>
           </View>
 
-          <GlassPill contentStyle={styles.profilePill}>
+          <GlassPill
+            onPress={onOpenUpdateProfile}
+            contentStyle={styles.profilePill}
+          >
             <View
               style={[styles.avatarDot, { backgroundColor: theme.primaryBg }]}
             >
@@ -150,55 +138,43 @@ export function SettingsScreen() {
           </View>
         </GlassCard>
 
-        {/* Currency & Preferences */}
-        <GlassCard style={styles.groupCard} contentStyle={styles.groupContent}>
-          <View style={styles.settingBlock}>
-            <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
-              Default Currency
-            </Text>
-            <Text style={[styles.settingDesc, { color: theme.textMuted }]}>
-              Synced with your backend profile
-            </Text>
-            <View style={styles.currencyRow}>
-              {CurrencyValues.map((c) => {
-                const active = c === currency
-                return (
-                  <Pressable
-                    key={c}
-                    onPress={() => void handleCurrencyChange(c)}
-                    style={[
-                      styles.currencyChip,
-                      active
-                        ? {
-                            backgroundColor: theme.primaryBg,
-                            borderColor: theme.primaryBg,
-                          }
-                        : {
-                            backgroundColor: theme.surfaceSubtle,
-                            borderColor: theme.border,
-                          },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.currencyText,
-                        {
-                          color: active
-                            ? theme.primaryText
-                            : theme.textSecondary,
-                        },
-                      ]}
-                    >
-                      {c} ({CurrencySymbols[c]})
-                    </Text>
-                  </Pressable>
-                )
-              })}
+        {/* Account / Update Profile */}
+        <Pressable
+          onPress={onOpenUpdateProfile}
+          style={({ pressed }) => [pressed && { transform: [{ scale: 0.99 }] }]}
+        >
+          <GlassCard
+            style={styles.groupCard}
+            contentStyle={styles.profileActionContent}
+          >
+            <View
+              style={[
+                styles.profileActionIcon,
+                {
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <UserPen size={18} color={theme.textPrimary} />
             </View>
-          </View>
+            <View style={styles.settingTextCol}>
+              <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
+                Update Profile
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.settingDesc, { color: theme.textMuted }]}
+              >
+                {displayName} • {currency} ({CurrencySymbols[currency]})
+              </Text>
+            </View>
+            <ChevronRight size={18} color={theme.textMuted} />
+          </GlassCard>
+        </Pressable>
 
-          <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
+        {/* Preferences */}
+        <GlassCard style={styles.groupCard} contentStyle={styles.groupContent}>
           <View style={styles.settingRow}>
             <View style={styles.settingTextCol}>
               <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
@@ -332,8 +308,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
   },
-  settingBlock: {
-    gap: 4,
+  profileActionContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 16,
+  },
+  profileActionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   settingRow: {
     flexDirection: "row",
@@ -351,23 +338,6 @@ const styles = StyleSheet.create({
   settingDesc: {
     fontSize: 12,
     marginTop: 2,
-  },
-  currencyRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 7,
-    marginTop: 10,
-  },
-  currencyChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 9999,
-    borderWidth: 1,
-  },
-  currencyText: {
-    fontSize: 12,
-    fontWeight: "700",
-    textTransform: "capitalize",
   },
   divider: {
     height: 1,

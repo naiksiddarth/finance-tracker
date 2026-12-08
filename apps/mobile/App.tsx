@@ -18,6 +18,7 @@ import { AuthScreen } from "@/screens/AuthScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
 import { SettingsScreen } from "@/screens/SettingsScreen"
 import { SplitScreen } from "@/screens/SplitScreen"
+import { UpdateProfileScreen } from "@/screens/UpdateProfileScreen"
 import type { ApiTransaction } from "@/types/api"
 
 const queryClient = new QueryClient({
@@ -33,6 +34,7 @@ function AppShell() {
   const { isAuthenticated, isInitialized } = useAuth()
   const { theme } = useLiquidTheme()
   const [activeTab, setActiveTab] = useState<TabRoute>("home")
+  const [profileScreenOpen, setProfileScreenOpen] = useState(false)
   const [sheetVisible, setSheetVisible] = useState(false)
   const [editingTx, setEditingTx] = useState<ApiTransaction | null>(null)
 
@@ -59,16 +61,28 @@ function AppShell() {
           )}
           {activeTab === "accounts" && <AccountsScreen />}
           {activeTab === "split" && <SplitScreen />}
-          {activeTab === "settings" && <SettingsScreen />}
+          {activeTab === "settings" &&
+            (profileScreenOpen ? (
+              <UpdateProfileScreen onBack={() => setProfileScreenOpen(false)} />
+            ) : (
+              <SettingsScreen
+                onOpenUpdateProfile={() => setProfileScreenOpen(true)}
+              />
+            ))}
 
-          <FloatingNavDock
-            activeTab={activeTab}
-            onChangeTab={setActiveTab}
-            onPressAdd={() => {
-              setEditingTx(null)
-              setSheetVisible(true)
-            }}
-          />
+          {!(activeTab === "settings" && profileScreenOpen) && (
+            <FloatingNavDock
+              activeTab={activeTab}
+              onChangeTab={(tab) => {
+                setActiveTab(tab)
+                setProfileScreenOpen(false)
+              }}
+              onPressAdd={() => {
+                setEditingTx(null)
+                setSheetVisible(true)
+              }}
+            />
+          )}
 
           <TransactionSheet
             visible={sheetVisible}

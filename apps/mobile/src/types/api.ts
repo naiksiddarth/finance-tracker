@@ -1,6 +1,7 @@
 import type { AccountType } from "@finance-tracker/shared/constants/account"
 import type { CategoryType } from "@finance-tracker/shared/constants/category"
 import type { ErrorCode } from "@finance-tracker/shared/constants/errorCodes"
+import type { Gender } from "@finance-tracker/shared/constants/gender"
 import type {
   Currency,
   TransactionType,
@@ -11,7 +12,20 @@ export interface User {
   username: string
   name?: string
   email: string
+  age?: number
+  gender?: Gender
+  countryCode?: string
+  phoneNumber?: string
   currency: Currency
+  profilePicture?: string
+}
+
+export interface UpdateProfilePayload {
+  name?: string
+  age?: number
+  gender?: Gender
+  countryCode?: string
+  phoneNumber?: string
   profilePicture?: string
 }
 
