@@ -106,7 +106,7 @@ export function Dashboard() {
           data: Array<{
             _id: string
             amount: number
-            type: "debit" | "credit"
+            type: "debit" | "credit" | "transfer"
             date: string
           }>
         }>("/transaction")
@@ -130,10 +130,17 @@ export function Dashboard() {
                 }
               ),
               description:
-                transaction.type === "credit"
-                  ? "Income transaction"
-                  : "Expense transaction",
-              category: transaction.type === "credit" ? "Income" : "Expense",
+                transaction.type === "transfer"
+                  ? "Account transfer"
+                  : transaction.type === "credit"
+                    ? "Income transaction"
+                    : "Expense transaction",
+              category:
+                transaction.type === "transfer"
+                  ? "Transfer"
+                  : transaction.type === "credit"
+                    ? "Income"
+                    : "Expense",
               type: transaction.type,
               amount: transaction.amount,
             }))

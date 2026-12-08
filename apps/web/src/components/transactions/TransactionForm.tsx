@@ -29,6 +29,8 @@ import {
   type TransactionType,
 } from "@/components/transactions/TransactionTypeSelector"
 import { useAuth } from "@/hooks/use-auth"
+import { AccountType } from "@finance-tracker/shared/constants/account"
+import { DefaultTransferCategoryNames } from "@finance-tracker/shared/constants/category"
 import { CurrencySymbols } from "@finance-tracker/shared/constants/transactions"
 import type { Transaction } from "@/types/finance"
 import { notifyTransactionsChanged } from "@/lib/transactions"
@@ -37,7 +39,7 @@ import { useAccounts } from "@/hooks/use-accounts"
 import { useQueryClient } from "@tanstack/react-query"
 import { formatCurrency } from "@/lib/currency"
 
-type FieldName = "amount" | "account" | "category"
+type FieldName = "amount" | "account" | "toAccount" | "category"
 type FormErrors = Partial<Record<FieldName, string>> & {
   form?: string
 }
@@ -66,11 +68,18 @@ export function TransactionForm({
   const { data: accounts = [], isLoading: isLoadingAccounts } = useAccounts()
   const queryClient = useQueryClient()
   const [accountId, setAccountId] = React.useState(transaction?.accountId ?? "")
+  const [toAccountId, setToAccountId] = React.useState(
+    transaction?.toAccountId ?? ""
+  )
   const [categoryId, setCategoryId] = React.useState(
     transaction?.categoryId ?? ""
   )
   const [type, setType] = React.useState<TransactionType>(
-    transaction?.type === "credit" ? "income" : "expense"
+    transaction?.type === "credit"
+      ? "income"
+      : transaction?.type === "transfer"
+        ? "transfer"
+        : "expense"
   )
   const [date, setDate] = React.useState<Date | undefined>(
     transaction ? new Date(transaction.date) : new Date()
@@ -89,12 +98,57 @@ export function TransactionForm({
   const amountRef = React.useRef<HTMLInputElement>(null)
   const categoryRef = React.useRef<HTMLButtonElement>(null)
   const accountRef = React.useRef<HTMLButtonElement>(null)
+  const toAccountRef = React.useRef<HTMLButtonElement>(null)
+
+  const fromAccount = React.useMemo(
+    () => accounts.find((item) => item._id === accountId),
+    [accounts, accountId]
+  )
+  const toAccount = React.useMemo(
+    () => accounts.find((item) => item._id === toAccountId),
+    [accounts, toAccountId]
+  )
+  const filteredCategories = React.useMemo(
+    () => categories.filter((category) => category.type === type),
+    [categories, type]
+  )
+  const isCardRepayment =
+    type === "transfer" &&
+    fromAccount !== undefined &&
+    toAccount !== undefined &&
+    fromAccount.type !== AccountType.CREDIT_CARD &&
+    toAccount.type === AccountType.CREDIT_CARD
+
+  const resolvedCategoryId = React.useMemo(() => {
+    if (
+      categoryId &&
+      filteredCategories.some((category) => category._id === categoryId)
+    ) {
+      return categoryId
+    }
+    if (type !== "transfer") return categoryId
+    const targetName = isCardRepayment
+      ? DefaultTransferCategoryNames.REPAYMENT
+      : DefaultTransferCategoryNames.TRANSFER
+    const match =
+      filteredCategories.find(
+        (category) => category.name.toLowerCase() === targetName.toLowerCase()
+      ) ??
+      (isCardRepayment
+        ? filteredCategories.find((category) =>
+            category.name.toLowerCase().includes("repay")
+          )
+        : undefined)
+    return match?._id ?? filteredCategories[0]?._id ?? ""
+  }, [categoryId, filteredCategories, isCardRepayment, type])
 
   const focusFirstError = (nextErrors: FormErrors) => {
     if (nextErrors.amount) {
       amountRef.current?.focus()
     } else if (nextErrors.account) {
       accountRef.current?.focus()
+    } else if (nextErrors.toAccount) {
+      toAccountRef.current?.focus()
     } else if (nextErrors.category) {
       categoryRef.current?.focus()
     }
@@ -108,11 +162,25 @@ export function TransactionForm({
       nextErrors.amount = "Enter an amount greater than zero"
     }
 
-    if (!categoryId) {
+    if (!resolvedCategoryId) {
       nextErrors.category = "Select a category"
     }
     if (!accountId) {
       nextErrors.account = "Select an account"
+    }
+    if (type === "transfer") {
+      if (!toAccountId) {
+        nextErrors.toAccount = "Select a destination account"
+      } else if (toAccountId === accountId) {
+        nextErrors.toAccount = "Destination account must differ from source"
+      } else if (
+        fromAccount &&
+        toAccount &&
+        fromAccount.currency !== toAccount.currency
+      ) {
+        nextErrors.toAccount =
+          "Source and destination accounts must use the same currency"
+      }
     }
 
     setErrors(nextErrors)
@@ -130,7 +198,12 @@ export function TransactionForm({
     if (error instanceof ApiError && Array.isArray(error.data)) {
       for (const issue of error.data as ValidationIssue[]) {
         const field = issue.path[0]
-        if (field === "amount" || field === "account" || field === "category") {
+        if (
+          field === "amount" ||
+          field === "account" ||
+          field === "toAccount" ||
+          field === "category"
+        ) {
           nextErrors[field] = issue.message
         }
       }
@@ -163,10 +236,16 @@ export function TransactionForm({
         method: "POST",
         body: JSON.stringify({
           amount: Number(amount),
-          type: type === "expense" ? "debit" : "credit",
+          type:
+            type === "expense"
+              ? "debit"
+              : type === "transfer"
+                ? "transfer"
+                : "credit",
           date: combineDateTime(),
-          category: categoryId,
+          category: resolvedCategoryId,
           account: accountId,
+          ...(type === "transfer" ? { toAccount: toAccountId } : {}),
         }),
       })
       notifyTransactionsChanged()
@@ -187,10 +266,16 @@ export function TransactionForm({
         method: "POST",
         body: JSON.stringify({
           amount: Number(amount),
-          type: type === "expense" ? "debit" : "credit",
+          type:
+            type === "expense"
+              ? "debit"
+              : type === "transfer"
+                ? "transfer"
+                : "credit",
           date: combineDateTime(),
-          category: categoryId,
+          category: resolvedCategoryId,
           account: accountId,
+          ...(type === "transfer" ? { toAccount: toAccountId } : {}),
         }),
       })
       notifyTransactionsChanged()
@@ -214,8 +299,9 @@ export function TransactionForm({
           _id: transactionId,
           amount: Number(amount),
           date: combineDateTime(),
-          category: categoryId,
+          category: resolvedCategoryId,
           account: accountId,
+          ...(type === "transfer" ? { toAccount: toAccountId } : {}),
         }),
       })
       notifyTransactionsChanged()
@@ -264,7 +350,19 @@ export function TransactionForm({
       {/* Transaction Type */}
       <div className="space-y-3">
         <Label className="text-sm font-medium">Transaction Type</Label>
-        <TransactionTypeSelector value={type} onChange={setType} />
+        <TransactionTypeSelector
+          value={type}
+          disabled={mode === "edit"}
+          onChange={(nextType) => {
+            setType(nextType)
+            setCategoryId("")
+            setErrors((current) => ({
+              ...current,
+              category: undefined,
+              toAccount: undefined,
+            }))
+          }}
+        />
       </div>
 
       {/* Amount */}
@@ -324,13 +422,22 @@ export function TransactionForm({
       </div> */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-3">
-          <Label className="text-sm font-medium">Account</Label>
+          <Label className="text-sm font-medium">
+            {type === "transfer" ? "From Account" : "Account"}
+          </Label>
           <Select
             value={accountId}
             onValueChange={(value) => {
               if (value) {
                 setAccountId(value)
-                setErrors((current) => ({ ...current, account: undefined }))
+                if (type === "transfer") {
+                  setCategoryId("")
+                }
+                setErrors((current) => ({
+                  ...current,
+                  account: undefined,
+                  toAccount: undefined,
+                }))
               }
             }}
           >
@@ -366,10 +473,61 @@ export function TransactionForm({
             <p className="text-sm text-destructive">{errors.account}</p>
           )}
         </div>
+
+        {type === "transfer" && (
+          <div className="space-y-3">
+            <Label className="text-sm font-medium">To Account</Label>
+            <Select
+              value={toAccountId}
+              onValueChange={(value) => {
+                if (value) {
+                  setToAccountId(value)
+                  setCategoryId("")
+                  setErrors((current) => ({ ...current, toAccount: undefined }))
+                }
+              }}
+            >
+              <SelectTrigger
+                ref={toAccountRef}
+                className={cn(errors.toAccount && "border-destructive")}
+                aria-invalid={Boolean(errors.toAccount)}
+              >
+                <SelectValue
+                  placeholder={
+                    isLoadingAccounts
+                      ? "Loading accounts..."
+                      : "Select destination account..."
+                  }
+                >
+                  {(value) => {
+                    const account = accounts.find((item) => item._id === value)
+                    return account
+                      ? `${account.name} (${formatCurrency(account.balance, currency)})`
+                      : "Select destination account..."
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {accounts
+                  .filter((account) => account._id !== accountId)
+                  .map((account) => (
+                    <SelectItem key={account._id} value={account._id}>
+                      {account.name} (
+                      {formatCurrency(account.balance, currency)})
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+            {errors.toAccount && (
+              <p className="text-sm text-destructive">{errors.toAccount}</p>
+            )}
+          </div>
+        )}
+
         <div className="space-y-3">
           <Label className="text-sm font-medium">Category</Label>
           <Select
-            value={categoryId}
+            value={resolvedCategoryId}
             onValueChange={(value) => {
               if (value) {
                 setCategoryId(value)
@@ -396,16 +554,14 @@ export function TransactionForm({
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {categories
-                .filter((category) => category.type === type)
-                .map((category) => (
-                  <SelectItem key={category._id} value={category._id}>
-                    {category.name}
-                  </SelectItem>
-                ))}
+              {filteredCategories.map((category) => (
+                <SelectItem key={category._id} value={category._id}>
+                  {category.name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
-          {!isLoadingCategories && categories.length === 0 && (
+          {!isLoadingCategories && filteredCategories.length === 0 && (
             <p className="text-xs text-muted-foreground">
               No categories are available yet.
             </p>

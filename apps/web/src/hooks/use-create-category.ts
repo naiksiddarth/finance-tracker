@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import type { CategoryType } from "@finance-tracker/shared/constants/category"
 import { apiRequest } from "@/api/client"
 import type { Category } from "@/types/category"
 
 interface CreateCategoryInput {
   name: string
   description?: string
-  type: "income" | "expense"
+  type: CategoryType
 }
 
 interface CreateCategoryResponse {

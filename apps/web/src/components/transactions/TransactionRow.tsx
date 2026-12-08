@@ -27,8 +27,13 @@ export function TransactionRow({
   const [isEditModalOpen, setIsEditModalOpen] = React.useState(false)
 
   const isCredit = transaction.type === "credit"
-  const amountPrefix = isCredit ? "+" : "-"
-  const amountColor = isCredit ? "text-success" : "text-destructive"
+  const isTransfer = transaction.type === "transfer"
+  const amountPrefix = isTransfer ? "" : isCredit ? "+" : "-"
+  const amountColor = isTransfer
+    ? "text-foreground"
+    : isCredit
+      ? "text-success"
+      : "text-destructive"
 
   const formattedAmount = formatCurrency(transaction.amount, currency)
 
@@ -55,7 +60,9 @@ export function TransactionRow({
           )}
         </TableCell>
         <TableCell className="p-4 align-top">
-          <TransactionTypeBadge category={isCredit ? "Credit" : "Debit"} />
+          <TransactionTypeBadge
+            category={isTransfer ? "Transfer" : isCredit ? "Credit" : "Debit"}
+          />
         </TableCell>
         {showCategory && (
           <TableCell className="p-4 align-top">

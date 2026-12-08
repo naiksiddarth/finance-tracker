@@ -9,6 +9,7 @@ export interface Transaction {
   category: string
   categoryId?: string
   accountId?: string
+  toAccountId?: string
   type: TransactionType
   amount: number
 }

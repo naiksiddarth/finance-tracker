@@ -39,7 +39,7 @@ import type { Category } from "@/types/category"
 
 import type { Currency } from "@finance-tracker/shared/constants/transactions"
 
-type TransactionFilter = "all" | "credit" | "debit"
+type TransactionFilter = "all" | "credit" | "debit" | "transfer"
 type SortOrder = "newest" | "oldest" | "highest" | "lowest"
 
 const SHORTCUT_TOOLTIP_DELAY = 3000
@@ -48,15 +48,17 @@ function toTransaction(
   apiTransaction: {
     _id: string
     amount: number
-    type: "credit" | "debit"
+    type: "credit" | "debit" | "transfer"
     date: string
     category: string
     account?: string
+    toAccount?: string
     description?: string
   },
   categories: Category[]
 ): Transaction {
   const isCredit = apiTransaction.type === "credit"
+  const isTransfer = apiTransaction.type === "transfer"
   const category = categories.find(
     (item) => item._id === apiTransaction.category
   )
@@ -71,11 +73,20 @@ function toTransaction(
     }),
     description:
       apiTransaction.description ??
-      (isCredit ? "Income transaction" : "Expense transaction"),
-    subtitle: isCredit ? "Incoming credit" : "Debit transaction",
-    category: category?.name ?? "Uncategorized",
+      (isTransfer
+        ? "Account transfer"
+        : isCredit
+          ? "Income transaction"
+          : "Expense transaction"),
+    subtitle: isTransfer
+      ? "Internal transfer"
+      : isCredit
+        ? "Incoming credit"
+        : "Debit transaction",
+    category: category?.name ?? (isTransfer ? "Transfer" : "Uncategorized"),
     categoryId: apiTransaction.category,
     accountId: apiTransaction.account,
+    toAccountId: apiTransaction.toAccount,
     type: apiTransaction.type,
     amount: apiTransaction.amount,
   }
@@ -100,9 +111,11 @@ export function Transactions() {
         data: Array<{
           _id: string
           amount: number
-          type: "credit" | "debit"
+          type: "credit" | "debit" | "transfer"
           date: string
           category: string
+          account?: string
+          toAccount?: string
           description?: string
         }>
       }>("/transaction")
@@ -260,13 +273,16 @@ export function Transactions() {
                   ? "All types"
                   : typeFilter === "debit"
                     ? "Debits (Expenses)"
-                    : "Credits (Income)"}
+                    : typeFilter === "credit"
+                      ? "Credits (Income)"
+                      : "Transfers"}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All types</SelectItem>
               <SelectItem value="debit">Debits (Expenses)</SelectItem>
               <SelectItem value="credit">Credits (Income)</SelectItem>
+              <SelectItem value="transfer">Transfers</SelectItem>
             </SelectContent>
           </Select>
           <Select

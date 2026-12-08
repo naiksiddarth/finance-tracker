@@ -1,9 +1,23 @@
 import * as React from "react"
 import { Plus } from "lucide-react"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@workspace/ui/components/dialog"
+import type { CategoryType } from "@finance-tracker/shared/constants/category"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@workspace/ui/components/dialog"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@workspace/ui/components/select"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select"
 import { Button } from "@workspace/ui/components/button"
 import { useCreateCategory } from "@/hooks/use-create-category"
 
@@ -15,7 +29,7 @@ export function CreateCategoryDialog({ onSuccess }: CreateCategoryDialogProps) {
   const [isOpen, setIsOpen] = React.useState(false)
   const [name, setName] = React.useState("")
   const [description, setDescription] = React.useState("")
-  const [type, setType] = React.useState<"income" | "expense">("expense")
+  const [type, setType] = React.useState<CategoryType>("expense")
   const [error, setError] = React.useState("")
 
   const createCategoryMutation = useCreateCategory()
@@ -41,7 +55,8 @@ export function CreateCategoryDialog({ onSuccess }: CreateCategoryDialogProps) {
       setType("expense")
       onSuccess?.()
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Failed to create category"
+      const errorMessage =
+        err instanceof Error ? err.message : "Failed to create category"
       setError(errorMessage)
     }
   }
@@ -103,7 +118,7 @@ export function CreateCategoryDialog({ onSuccess }: CreateCategoryDialogProps) {
                 <Label htmlFor="type">Type</Label>
                 <Select
                   value={type}
-                  onValueChange={(value) => setType(value as "income" | "expense")}
+                  onValueChange={(value) => setType(value as CategoryType)}
                   disabled={createCategoryMutation.isPending}
                 >
                   <SelectTrigger id="type">
@@ -112,6 +127,7 @@ export function CreateCategoryDialog({ onSuccess }: CreateCategoryDialogProps) {
                   <SelectContent>
                     <SelectItem value="expense">Expense</SelectItem>
                     <SelectItem value="income">Income</SelectItem>
+                    <SelectItem value="transfer">Transfer</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -122,7 +138,12 @@ export function CreateCategoryDialog({ onSuccess }: CreateCategoryDialogProps) {
               )}
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={createCategoryMutation.isPending}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsOpen(false)}
+                disabled={createCategoryMutation.isPending}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={createCategoryMutation.isPending}>
