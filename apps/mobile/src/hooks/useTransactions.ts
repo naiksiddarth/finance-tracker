@@ -51,6 +51,7 @@ export function useCreateTransaction() {
         queryClient.invalidateQueries({ queryKey: ["transactions"] }),
         queryClient.invalidateQueries({ queryKey: ["metrics"] }),
         queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+        queryClient.invalidateQueries({ queryKey: ["budget"] }),
       ])
     },
   })
@@ -75,6 +76,7 @@ export function useUpdateTransaction() {
         queryClient.invalidateQueries({ queryKey: ["transactions"] }),
         queryClient.invalidateQueries({ queryKey: ["metrics"] }),
         queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+        queryClient.invalidateQueries({ queryKey: ["budget"] }),
       ])
     },
   })
@@ -99,6 +101,7 @@ export function useDeleteTransaction() {
         queryClient.invalidateQueries({ queryKey: ["transactions"] }),
         queryClient.invalidateQueries({ queryKey: ["metrics"] }),
         queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+        queryClient.invalidateQueries({ queryKey: ["budget"] }),
       ])
     },
   })

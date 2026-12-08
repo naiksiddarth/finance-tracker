@@ -16,6 +16,7 @@ import { ThemeProvider, useLiquidTheme } from "@/context/ThemeContext"
 import { AccountsScreen } from "@/screens/AccountsScreen"
 import { AppearanceScreen } from "@/screens/AppearanceScreen"
 import { AuthScreen } from "@/screens/AuthScreen"
+import { BudgetsScreen } from "@/screens/BudgetsScreen"
 import { HomeScreen } from "@/screens/HomeScreen"
 import { ManageCategoriesScreen } from "@/screens/ManageCategoriesScreen"
 import { SettingsScreen } from "@/screens/SettingsScreen"
@@ -39,6 +40,10 @@ function AppShell() {
   const [settingsSubView, setSettingsSubView] = useState<
     "main" | "profile" | "categories" | "appearance"
   >("main")
+  const [budgetsOverlay, setBudgetsOverlay] = useState<{
+    open: boolean
+    month?: string
+  }>({ open: false })
   const [sheetVisible, setSheetVisible] = useState(false)
   const [editingTx, setEditingTx] = useState<ApiTransaction | null>(null)
 
@@ -55,45 +60,62 @@ function AppShell() {
         <AuthScreen />
       ) : (
         <View style={styles.flex}>
-          {activeTab === "home" && (
-            <HomeScreen
-              onEditTransaction={(tx) => {
-                setEditingTx(tx)
-                setSheetVisible(true)
-              }}
+          {budgetsOverlay.open ? (
+            <BudgetsScreen
+              initialMonth={budgetsOverlay.month}
+              onBack={() => setBudgetsOverlay({ open: false })}
             />
-          )}
-          {activeTab === "accounts" && <AccountsScreen />}
-          {activeTab === "split" && <SplitScreen />}
-          {activeTab === "settings" &&
-            (settingsSubView === "profile" ? (
-              <UpdateProfileScreen onBack={() => setSettingsSubView("main")} />
-            ) : settingsSubView === "categories" ? (
-              <ManageCategoriesScreen
-                onBack={() => setSettingsSubView("main")}
-              />
-            ) : settingsSubView === "appearance" ? (
-              <AppearanceScreen onBack={() => setSettingsSubView("main")} />
-            ) : (
-              <SettingsScreen
-                onOpenUpdateProfile={() => setSettingsSubView("profile")}
-                onOpenManageCategories={() => setSettingsSubView("categories")}
-                onOpenAppearance={() => setSettingsSubView("appearance")}
-              />
-            ))}
+          ) : (
+            <>
+              {activeTab === "home" && (
+                <HomeScreen
+                  onEditTransaction={(tx) => {
+                    setEditingTx(tx)
+                    setSheetVisible(true)
+                  }}
+                  onOpenBudgets={(monthKey) =>
+                    setBudgetsOverlay({ open: true, month: monthKey })
+                  }
+                />
+              )}
+              {activeTab === "accounts" && <AccountsScreen />}
+              {activeTab === "split" && <SplitScreen />}
+              {activeTab === "settings" &&
+                (settingsSubView === "profile" ? (
+                  <UpdateProfileScreen
+                    onBack={() => setSettingsSubView("main")}
+                  />
+                ) : settingsSubView === "categories" ? (
+                  <ManageCategoriesScreen
+                    onBack={() => setSettingsSubView("main")}
+                  />
+                ) : settingsSubView === "appearance" ? (
+                  <AppearanceScreen onBack={() => setSettingsSubView("main")} />
+                ) : (
+                  <SettingsScreen
+                    onOpenUpdateProfile={() => setSettingsSubView("profile")}
+                    onOpenManageCategories={() =>
+                      setSettingsSubView("categories")
+                    }
+                    onOpenAppearance={() => setSettingsSubView("appearance")}
+                    onOpenBudgets={() => setBudgetsOverlay({ open: true })}
+                  />
+                ))}
 
-          {!(activeTab === "settings" && settingsSubView !== "main") && (
-            <FloatingNavDock
-              activeTab={activeTab}
-              onChangeTab={(tab) => {
-                setActiveTab(tab)
-                setSettingsSubView("main")
-              }}
-              onPressAdd={() => {
-                setEditingTx(null)
-                setSheetVisible(true)
-              }}
-            />
+              {!(activeTab === "settings" && settingsSubView !== "main") && (
+                <FloatingNavDock
+                  activeTab={activeTab}
+                  onChangeTab={(tab) => {
+                    setActiveTab(tab)
+                    setSettingsSubView("main")
+                  }}
+                  onPressAdd={() => {
+                    setEditingTx(null)
+                    setSheetVisible(true)
+                  }}
+                />
+              )}
+            </>
           )}
 
           <TransactionSheet

@@ -11,6 +11,7 @@ import {
   ChevronRight,
   LogOut,
   Palette,
+  PieChart,
   Tag,
   UserPen,
 } from "lucide-react-native"
@@ -28,12 +29,14 @@ interface SettingsScreenProps {
   onOpenUpdateProfile: () => void
   onOpenManageCategories: () => void
   onOpenAppearance: () => void
+  onOpenBudgets: () => void
 }
 
 export function SettingsScreen({
   onOpenUpdateProfile,
   onOpenManageCategories,
   onOpenAppearance,
+  onOpenBudgets,
 }: SettingsScreenProps) {
   const insets = useSafeAreaInsets()
   const { user, currency, logout } = useAuth()
@@ -200,6 +203,45 @@ export function SettingsScreen({
                 style={[styles.settingDesc, { color: theme.textMuted }]}
               >
                 View and add expense or income categories
+              </Text>
+            </View>
+            <ChevronRight size={18} color={theme.textMuted} />
+          </Pressable>
+
+          <View
+            style={[styles.menuDivider, { backgroundColor: theme.border }]}
+          />
+
+          <Pressable
+            onPress={() => {
+              triggerHaptic("selection")
+              onOpenBudgets()
+            }}
+            style={({ pressed }) => [
+              styles.profileActionContent,
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <View
+              style={[
+                styles.profileActionIcon,
+                {
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <PieChart size={18} color={theme.textPrimary} />
+            </View>
+            <View style={styles.settingTextCol}>
+              <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
+                Budgets &amp; Limits
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.settingDesc, { color: theme.textMuted }]}
+              >
+                50/30/20 Needs, Wants &amp; Savings + category caps
               </Text>
             </View>
             <ChevronRight size={18} color={theme.textMuted} />

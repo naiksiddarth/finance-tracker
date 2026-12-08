@@ -20,6 +20,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl"
 import { useAuth } from "@/context/AuthContext"
 import { useLiquidTheme } from "@/context/ThemeContext"
 import { useAccounts } from "@/hooks/useAccounts"
+import { useBudget } from "@/hooks/useBudget"
 import { useCategories } from "@/hooks/useCategories"
 import { useMonthlyMetrics } from "@/hooks/useMetrics"
 import { useTransactions } from "@/hooks/useTransactions"
@@ -31,9 +32,13 @@ type TxFilter = "all" | "debit" | "credit"
 
 interface HomeScreenProps {
   onEditTransaction: (tx: ApiTransaction) => void
+  onOpenBudgets: (monthKey: string) => void
 }
 
-export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
+export function HomeScreen({
+  onEditTransaction,
+  onOpenBudgets,
+}: HomeScreenProps) {
   const insets = useSafeAreaInsets()
   const { currency } = useAuth()
   const { theme, isMasked, toggleMasked, budgetAlertEnabled, budgetThreshold } =
@@ -50,6 +55,7 @@ export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
   >(null)
 
   const metricsQuery = useMonthlyMetrics(selectedMonth)
+  const budgetQuery = useBudget(selectedMonth)
   const transactionsQuery = useTransactions()
   const categoriesQuery = useCategories()
   const accountsQuery = useAccounts()
@@ -124,16 +130,27 @@ export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
     monthOptions.find((m) => m.key === selectedMonth)?.label ?? selectedMonth
 
   const isRefreshing =
-    metricsQuery.isRefetching || transactionsQuery.isRefetching
+    metricsQuery.isRefetching ||
+    transactionsQuery.isRefetching ||
+    budgetQuery.isRefetching
 
   const handleRefresh = () => {
     void Promise.all([
       metricsQuery.refetch(),
+      budgetQuery.refetch(),
       transactionsQuery.refetch(),
       categoriesQuery.refetch(),
       accountsQuery.refetch(),
     ])
   }
+
+  const budgetSummary = budgetQuery.data
+  const hasServerBudgetLimit = (budgetSummary?.overall.limit ?? 0) > 0
+  const budgetAlertExceeded =
+    budgetAlertEnabled &&
+    (hasServerBudgetLimit
+      ? budgetSummary?.overall.status !== "on_track"
+      : totalExpense > budgetThreshold)
 
   return (
     <View
@@ -173,9 +190,14 @@ export function HomeScreen({ onEditTransaction }: HomeScreenProps) {
         currency={currency}
         isMasked={isMasked}
         onToggleMask={toggleMasked}
-        budgetAlertExceeded={
-          budgetAlertEnabled && totalExpense > budgetThreshold
+        budgetAlertExceeded={budgetAlertExceeded}
+        budgetStatus={
+          hasServerBudgetLimit ? budgetSummary?.overall.status : null
         }
+        budgetPctUsed={
+          hasServerBudgetLimit ? budgetSummary?.overall.pctUsed : null
+        }
+        onPressBudgets={() => onOpenBudgets(selectedMonth)}
       />
 
       {/* C. Fixed Category Card with Independently Scrollable Breakdown */}

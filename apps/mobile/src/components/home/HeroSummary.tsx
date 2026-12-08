@@ -2,6 +2,10 @@ import React from "react"
 import { Pressable, StyleSheet, Text, View } from "react-native"
 import { Eye, EyeOff } from "lucide-react-native"
 import {
+  BudgetStatus,
+  type BudgetStatus as BudgetStatusValue,
+} from "@finance-tracker/shared/constants/budget"
+import {
   CurrencySymbols,
   type Currency,
 } from "@finance-tracker/shared/constants/transactions"
@@ -16,6 +20,9 @@ interface HeroSummaryProps {
   isMasked: boolean
   onToggleMask: () => void
   budgetAlertExceeded: boolean
+  budgetStatus?: BudgetStatusValue | null
+  budgetPctUsed?: number | null
+  onPressBudgets?: () => void
 }
 
 export function HeroSummary({
@@ -26,6 +33,9 @@ export function HeroSummary({
   isMasked,
   onToggleMask,
   budgetAlertExceeded,
+  budgetStatus,
+  budgetPctUsed,
+  onPressBudgets,
 }: HeroSummaryProps) {
   const { theme } = useLiquidTheme()
   const symbol = CurrencySymbols[currency] ?? "₹"
@@ -127,21 +137,67 @@ export function HeroSummary({
           </Text>
         </View>
 
-        {budgetAlertExceeded && !isMasked && (
-          <View
-            style={[
+        {budgetAlertExceeded && !isMasked ? (
+          <Pressable
+            onPress={onPressBudgets}
+            style={({ pressed }) => [
               styles.alertChip,
               {
-                backgroundColor: theme.negativeBg,
-                borderColor: theme.negativeBorder,
+                backgroundColor:
+                  budgetStatus === BudgetStatus.WARNING && !theme.isDark
+                    ? "#FEF3C7"
+                    : budgetStatus === BudgetStatus.WARNING
+                      ? "rgba(251, 191, 36, 0.14)"
+                      : theme.negativeBg,
+                borderColor:
+                  budgetStatus === BudgetStatus.WARNING && !theme.isDark
+                    ? "#F59E0B"
+                    : budgetStatus === BudgetStatus.WARNING
+                      ? "rgba(251, 191, 36, 0.36)"
+                      : theme.negativeBorder,
               },
+              pressed && { opacity: 0.78 },
             ]}
           >
-            <Text style={[styles.alertChipText, { color: theme.negative }]}>
-              Over budget
+            <Text
+              style={[
+                styles.alertChipText,
+                {
+                  color:
+                    budgetStatus === BudgetStatus.WARNING
+                      ? theme.isDark
+                        ? "#FBBF24"
+                        : "#B45309"
+                      : theme.negative,
+                },
+              ]}
+            >
+              {budgetStatus === BudgetStatus.WARNING
+                ? `Near budget${budgetPctUsed != null ? ` (${budgetPctUsed}%)` : ""}`
+                : `Over budget${budgetPctUsed != null ? ` (${budgetPctUsed}%)` : ""}`}
             </Text>
-          </View>
-        )}
+          </Pressable>
+        ) : onPressBudgets ? (
+          <Pressable
+            onPress={onPressBudgets}
+            style={({ pressed }) => [
+              styles.incomeChip,
+              {
+                backgroundColor: theme.surfaceStrong,
+                borderColor: theme.border,
+              },
+              pressed && { opacity: 0.78 },
+            ]}
+          >
+            <Text
+              style={[styles.incomeChipText, { color: theme.textSecondary }]}
+            >
+              {budgetPctUsed != null && !isMasked
+                ? `Budget • ${budgetPctUsed}%`
+                : "Budgets"}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   )
