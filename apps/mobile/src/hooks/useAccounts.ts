@@ -11,6 +11,16 @@ export interface CreateAccountInput {
   creditCardDetails?: CreditCardDetails
 }
 
+export interface UpdateAccountInput {
+  accountId: string
+  name?: string
+  type?: AccountType
+  currency?: Currency
+  isArchived?: boolean
+  initialBalance?: number
+  creditCardDetails?: CreditCardDetails
+}
+
 export function useAccounts() {
   return useQuery({
     queryKey: ["accounts"],
@@ -38,6 +48,29 @@ export function useCreateAccount() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["accounts"] })
+    },
+  })
+}
+
+export function useUpdateAccount() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (input: UpdateAccountInput) => {
+      const res = await apiRequest<ApiEnvelope<{ account: Account }>>(
+        "/account",
+        {
+          method: "PUT",
+          body: JSON.stringify(input),
+        }
+      )
+      return res.data.account
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["accounts"] }),
+        queryClient.invalidateQueries({ queryKey: ["metrics"] }),
+      ])
     },
   })
 }

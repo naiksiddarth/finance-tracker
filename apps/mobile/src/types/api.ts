@@ -48,6 +48,7 @@ export interface Account {
   name: string
   type: AccountType
   balance: number
+  initialBalance?: number
   currency: Currency
   isArchived?: boolean
   creditCardDetails?: CreditCardDetails

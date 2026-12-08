@@ -1,20 +1,14 @@
-import React, { useState } from "react"
+import React from "react"
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from "react-native"
-import { LogOut, Moon, Plus, Sun, X } from "lucide-react-native"
+import { LogOut, Moon, Sun } from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import {
-  AccountType,
-  AccountTypeValues,
-} from "@finance-tracker/shared/constants/account"
 import {
   CurrencySymbols,
   CurrencyValues,
@@ -25,7 +19,6 @@ import { GlassCard } from "@/components/ui/GlassCard"
 import { GlassPill } from "@/components/ui/GlassPill"
 import { useAuth } from "@/context/AuthContext"
 import { useLiquidTheme } from "@/context/ThemeContext"
-import { useAccounts, useCreateAccount } from "@/hooks/useAccounts"
 import { APP_THEMES, type ThemeKey } from "@/theme/themes"
 import { formatMoney } from "@/utils/format"
 
@@ -44,13 +37,6 @@ export function SettingsScreen() {
     showToast,
   } = useLiquidTheme()
 
-  const { data: accounts = [] } = useAccounts()
-  const createAccount = useCreateAccount()
-
-  const [addAccountOpen, setAddAccountOpen] = useState(false)
-  const [accountName, setAccountName] = useState("")
-  const [accountType, setAccountType] = useState<AccountType>(AccountType.BANK)
-
   const displayName = user?.name || user?.username || "User"
   const avatarLetter = displayName.slice(0, 1).toUpperCase()
 
@@ -64,27 +50,6 @@ export function SettingsScreen() {
         err instanceof ApiError
           ? err.getFriendlyMessage()
           : "Could not update currency"
-      )
-    }
-  }
-
-  const handleAddAccount = async () => {
-    const name = accountName.trim()
-    if (!name) return
-    try {
-      await createAccount.mutateAsync({
-        name,
-        type: accountType,
-        currency,
-      })
-      setAccountName("")
-      setAddAccountOpen(false)
-      showToast(`Added "${name}" account`)
-    } catch (err) {
-      showToast(
-        err instanceof ApiError
-          ? err.getFriendlyMessage()
-          : "Could not create account"
       )
     }
   }
@@ -277,53 +242,6 @@ export function SettingsScreen() {
           </View>
         </GlassCard>
 
-        {/* Accounts Overview */}
-        <GlassCard style={styles.groupCard} contentStyle={styles.groupContent}>
-          <View style={styles.accountsHeader}>
-            <Text style={[styles.sectionTitleSm, { color: theme.textPrimary }]}>
-              Accounts
-            </Text>
-            <Pressable
-              onPress={() => setAddAccountOpen(true)}
-              style={[
-                styles.addAccBtn,
-                {
-                  backgroundColor: theme.primaryBg,
-                },
-              ]}
-            >
-              <Plus size={13} color={theme.primaryText} />
-              <Text style={[styles.addAccText, { color: theme.primaryText }]}>
-                Add
-              </Text>
-            </Pressable>
-          </View>
-
-          <View style={styles.accountsList}>
-            {accounts.map((acc) => (
-              <View key={acc._id} style={styles.accountRow}>
-                <View>
-                  <Text
-                    style={[styles.accountName, { color: theme.textPrimary }]}
-                  >
-                    {acc.name}
-                  </Text>
-                  <Text
-                    style={[styles.accountType, { color: theme.textMuted }]}
-                  >
-                    {acc.type.replace("_", " ")}
-                  </Text>
-                </View>
-                <Text
-                  style={[styles.accountBalance, { color: theme.textPrimary }]}
-                >
-                  {formatMoney(acc.balance, acc.currency, true)}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </GlassCard>
-
         {/* Logout */}
         <Pressable onPress={() => void logout()}>
           <GlassCard borderRadius={16} contentStyle={styles.logoutCard}>
@@ -334,110 +252,6 @@ export function SettingsScreen() {
           </GlassCard>
         </Pressable>
       </ScrollView>
-
-      {/* Quick Add Account Modal */}
-      <Modal
-        visible={addAccountOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setAddAccountOpen(false)}
-      >
-        <View
-          style={[
-            styles.modalBackdrop,
-            { backgroundColor: theme.modalBackdrop },
-          ]}
-        >
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: theme.modalSurface,
-                borderColor: theme.borderStrong,
-              },
-            ]}
-          >
-            <View style={styles.modalInner}>
-              <View style={styles.modalHeader}>
-                <Text
-                  style={[styles.sectionTitleSm, { color: theme.textPrimary }]}
-                >
-                  New Account
-                </Text>
-                <Pressable onPress={() => setAddAccountOpen(false)}>
-                  <X size={18} color={theme.textPrimary} />
-                </Pressable>
-              </View>
-
-              <TextInput
-                value={accountName}
-                onChangeText={setAccountName}
-                placeholder="e.g., HDFC Savings"
-                placeholderTextColor={theme.placeholder}
-                style={[
-                  styles.input,
-                  {
-                    borderColor: theme.border,
-                    backgroundColor: theme.surfaceSubtle,
-                    color: theme.textPrimary,
-                  },
-                ]}
-              />
-
-              <View style={styles.currencyRow}>
-                {AccountTypeValues.map((t) => {
-                  const active = t === accountType
-                  return (
-                    <Pressable
-                      key={t}
-                      onPress={() => setAccountType(t)}
-                      style={[
-                        styles.currencyChip,
-                        active
-                          ? {
-                              backgroundColor: theme.primaryBg,
-                              borderColor: theme.primaryBg,
-                            }
-                          : {
-                              backgroundColor: theme.surfaceSubtle,
-                              borderColor: theme.border,
-                            },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.currencyText,
-                          {
-                            color: active
-                              ? theme.primaryText
-                              : theme.textSecondary,
-                          },
-                        ]}
-                      >
-                        {t.replace("_", " ")}
-                      </Text>
-                    </Pressable>
-                  )
-                })}
-              </View>
-
-              <Pressable
-                onPress={() => void handleAddAccount()}
-                style={[
-                  styles.saveAccBtn,
-                  { backgroundColor: theme.primaryBg },
-                ]}
-              >
-                <Text
-                  style={[styles.saveAccText, { color: theme.primaryText }]}
-                >
-                  Create Account
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   )
 }
@@ -559,47 +373,6 @@ const styles = StyleSheet.create({
     height: 1,
     marginVertical: 13,
   },
-  accountsHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-  },
-  addAccBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 9999,
-  },
-  addAccText: {
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  accountsList: {
-    gap: 10,
-  },
-  accountRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 4,
-  },
-  accountName: {
-    fontSize: 13.5,
-    fontWeight: "600",
-  },
-  accountType: {
-    fontSize: 11.5,
-    textTransform: "capitalize",
-    marginTop: 1,
-  },
-  accountBalance: {
-    fontSize: 13.5,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
-  },
   logoutCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -609,43 +382,6 @@ const styles = StyleSheet.create({
   },
   logoutText: {
     fontSize: 14.5,
-    fontWeight: "700",
-  },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: "center",
-    paddingHorizontal: 20,
-  },
-  modalCard: {
-    width: "100%",
-    borderRadius: 24,
-    overflow: "hidden",
-    borderWidth: 1,
-  },
-  modalInner: {
-    padding: 18,
-    gap: 12,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  input: {
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    borderRadius: 14,
-    borderWidth: 1,
-    fontSize: 14.5,
-  },
-  saveAccBtn: {
-    marginTop: 4,
-    paddingVertical: 13,
-    borderRadius: 14,
-    alignItems: "center",
-  },
-  saveAccText: {
-    fontSize: 14,
     fontWeight: "700",
   },
 })

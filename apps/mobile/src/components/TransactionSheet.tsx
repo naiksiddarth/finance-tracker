@@ -89,9 +89,17 @@ function TransactionSheetBody({
     [categories, txType]
   )
 
-  const accountId = accounts.some((a) => a._id === selectedAccountId)
+  const visibleAccounts = useMemo(
+    () =>
+      accounts.filter(
+        (a) => !a.isArchived || a._id === editingTransaction?.account
+      ),
+    [accounts, editingTransaction?.account]
+  )
+
+  const accountId = visibleAccounts.some((a) => a._id === selectedAccountId)
     ? selectedAccountId
-    : (accounts[0]?._id ?? "")
+    : (visibleAccounts[0]?._id ?? "")
 
   const categoryId = filteredCategories.some(
     (c) => c._id === selectedCategoryId
@@ -329,7 +337,7 @@ function TransactionSheetBody({
             Account
           </Text>
           <View style={styles.chipGrid}>
-            {accounts.map((acc) => {
+            {visibleAccounts.map((acc) => {
               const active = acc._id === accountId
               return (
                 <Pressable
