@@ -86,8 +86,14 @@ const loginHandler = asyncHandler(async (req, res) => {
   const userObject = user.toObject()
   const { password: _password, ...userWithoutPassword } = userObject // stripping password and refresh token
 
-  // Delete any existing session for this user before creating a new one
-  await SessionModel.deleteOne({ userId: user._id })
+  // Only replace the caller's existing session if they sent one, preserving other devices
+  const existingRefreshToken = extractRefreshToken(req)
+  if (existingRefreshToken) {
+    await SessionModel.deleteOne({
+      userId: user._id,
+      refreshTokenHash: hashRefreshToken(existingRefreshToken),
+    })
+  }
 
   const refreshToken = user.generateRefreshToken()
   const accessToken = user.generateAccessToken()

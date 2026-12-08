@@ -1,3 +1,4 @@
+import crypto from "crypto"
 import mongoose, { Model } from "mongoose"
 import bcrypt from "bcrypt"
 import jwt, { type SignOptions } from "jsonwebtoken"
@@ -85,6 +86,7 @@ UserSchema.methods.generateRefreshToken = function (): string {
     {
       expiresIn: (process.env.REFRESH_TOKEN_EXPIRATION ||
         "7d") as SignOptions["expiresIn"],
+      jwtid: crypto.randomUUID(),
     }
   )
   return refreshToken

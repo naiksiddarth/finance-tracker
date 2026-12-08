@@ -6,7 +6,7 @@ import crypto from "crypto"
 import { app } from "../src/server.ts"
 import { User } from "@finance-tracker/db/user"
 import { SessionModel } from "@finance-tracker/db/session"
-import { registerUser } from "./helpers.ts"
+import { refreshCookie, registerUser } from "./helpers.ts"
 
 describe("authentication API", () => {
   it("registers a user, hashes the password, stores a refresh token, and omits secrets", async () => {
@@ -268,5 +268,93 @@ describe("authentication API", () => {
       .send({ refreshToken: mobileRefreshToken })
 
     expect(afterLogout.status).toBe(401)
+  })
+
+  it("keeps existing browser and mobile sessions active when logging in from another device", async () => {
+    const registered = await registerUser(request(app))
+    const userId = registered.response.body.data.userWithoutPassword._id
+
+    // Browser A logs in
+    const browserALogin = await request(app).post("/api/auth/login").send({
+      identifier: registered.credentials.email,
+      password: registered.credentials.password,
+    })
+    expect(browserALogin.status).toBe(200)
+    const browserACookie = refreshCookie(browserALogin)
+
+    // Mobile logs in
+    const mobileLogin = await request(app).post("/api/auth/login").send({
+      identifier: registered.credentials.email,
+      password: registered.credentials.password,
+    })
+    expect(mobileLogin.status).toBe(200)
+    const mobileRefreshToken = mobileLogin.body.data.refreshToken as string
+
+    // Browser B logs in
+    const browserBLogin = await request(app).post("/api/auth/login").send({
+      identifier: registered.credentials.username,
+      password: registered.credentials.password,
+    })
+    expect(browserBLogin.status).toBe(200)
+    const browserBCookie = refreshCookie(browserBLogin)
+
+    const sessions = await SessionModel.find({ userId }).lean()
+    expect(sessions).toHaveLength(4)
+
+    // All previously logged-in sessions can still refresh
+    const refreshA = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", browserACookie)
+    const refreshMobile = await request(app)
+      .post("/api/auth/refresh")
+      .send({ refreshToken: mobileRefreshToken })
+    const refreshB = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", browserBCookie)
+
+    expect(refreshA.status).toBe(200)
+    expect(refreshMobile.status).toBe(200)
+    expect(refreshB.status).toBe(200)
+
+    // Logging out on mobile only invalidates mobile's session
+    const mobileLogout = await request(app)
+      .post("/api/auth/logout")
+      .send({ refreshToken: mobileRefreshToken })
+    expect(mobileLogout.status).toBe(200)
+
+    const mobileAfterLogout = await request(app)
+      .post("/api/auth/refresh")
+      .send({ refreshToken: mobileRefreshToken })
+    const browserAAfterMobileLogout = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", browserACookie)
+
+    expect(mobileAfterLogout.status).toBe(401)
+    expect(browserAAfterMobileLogout.status).toBe(200)
+
+    // Re-logging in from Browser A replaces only Browser A's session
+    const browserARelogin = await request(app)
+      .post("/api/auth/login")
+      .set("Cookie", browserACookie)
+      .send({
+        identifier: registered.credentials.email,
+        password: registered.credentials.password,
+      })
+    expect(browserARelogin.status).toBe(200)
+    const browserANewCookie = refreshCookie(browserARelogin)
+
+    const oldBrowserARefresh = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", browserACookie)
+    const newBrowserARefresh = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", browserANewCookie)
+    const browserBStillActive = await request(app)
+      .post("/api/auth/refresh")
+      .set("Cookie", browserBCookie)
+
+    expect(oldBrowserARefresh.status).toBe(401)
+    expect(newBrowserARefresh.status).toBe(200)
+    expect(browserBStillActive.status).toBe(200)
   })
 })
