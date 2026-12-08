@@ -15,6 +15,7 @@ import {
   saveTokens,
   setUnauthorizedListener,
 } from "@/api/client"
+import { loadStoredApiBaseUrl } from "@/api/config"
 import type {
   ApiEnvelope,
   LoginCredentials,
@@ -58,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     async function bootstrap() {
       try {
+        await loadStoredApiBaseUrl()
         const { accessToken, refreshToken } = await loadStoredTokens()
         if (accessToken) {
           const response = await apiRequest<ApiEnvelope<User>>("/user")

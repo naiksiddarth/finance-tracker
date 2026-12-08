@@ -4,7 +4,7 @@ import {
   type ErrorCode,
 } from "@finance-tracker/shared/constants/errorCodes"
 import { ApiError } from "@/api/api-error"
-import { API_BASE_URL } from "@/api/config"
+import { getApiBaseUrl } from "@/api/config"
 import type { ApiEnvelope, User } from "@/types/api"
 
 const ACCESS_TOKEN_KEY = "prism_access_token"
@@ -86,7 +86,7 @@ export async function refreshAccessToken(): Promise<{
     )
   }
 
-  refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
+  refreshPromise = fetch(`${getApiBaseUrl()}/auth/refresh`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -131,7 +131,7 @@ export async function apiRequest<T>(
       headers.set("Authorization", `Bearer ${accessTokenMemory}`)
     }
 
-    return fetch(`${API_BASE_URL}${path}`, {
+    return fetch(`${getApiBaseUrl()}${path}`, {
       ...options,
       headers,
     })

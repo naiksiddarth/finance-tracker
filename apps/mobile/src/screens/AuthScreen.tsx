@@ -1,7 +1,8 @@
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -10,9 +11,18 @@ import {
   TextInput,
   View,
 } from "react-native"
+import { Pencil, Server, X } from "lucide-react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { ApiError } from "@/api/api-error"
-import { API_BASE_URL } from "@/api/config"
+import {
+  DEFAULT_API_BASE_URL,
+  HOSTED_API_BASE_URL,
+  getApiBaseUrl,
+  resetApiBaseUrl,
+  setApiBaseUrl,
+  useApiBaseUrl,
+  validateAndNormalizeApiBaseUrl,
+} from "@/api/config"
 import { GlassCard } from "@/components/ui/GlassCard"
 import { SegmentedControl } from "@/components/ui/SegmentedControl"
 import { useAuth } from "@/context/AuthContext"
@@ -22,7 +32,8 @@ type AuthMode = "login" | "register"
 
 export function AuthScreen() {
   const { login, register, isLoading } = useAuth()
-  const { theme } = useLiquidTheme()
+  const { theme, showToast } = useLiquidTheme()
+  const apiBaseUrl = useApiBaseUrl()
 
   const [mode, setMode] = useState<AuthMode>("login")
   const [identifier, setIdentifier] = useState("")
@@ -32,6 +43,75 @@ export function AuthScreen() {
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const [apiModalOpen, setApiModalOpen] = useState(false)
+  const [apiUrlDraft, setApiUrlDraft] = useState(apiBaseUrl)
+  const [apiUrlError, setApiUrlError] = useState<string | null>(null)
+  const [isSavingApiUrl, setIsSavingApiUrl] = useState(false)
+
+  const apiPresets = useMemo(() => {
+    const items = [{ label: "Default", url: DEFAULT_API_BASE_URL }]
+    if (HOSTED_API_BASE_URL !== DEFAULT_API_BASE_URL) {
+      items.push({ label: "Production", url: HOSTED_API_BASE_URL })
+    }
+    const localUrl =
+      Platform.OS === "android"
+        ? "http://10.0.2.2:3131/api"
+        : "http://localhost:3131/api"
+    if (!items.some((item) => item.url === localUrl)) {
+      items.push({ label: "Local", url: localUrl })
+    }
+    return items
+  }, [])
+
+  const openApiModal = () => {
+    setApiUrlDraft(apiBaseUrl)
+    setApiUrlError(null)
+    setApiModalOpen(true)
+  }
+
+  const closeApiModal = () => {
+    if (isSavingApiUrl) return
+    setApiModalOpen(false)
+    setApiUrlError(null)
+  }
+
+  const handleSaveApiUrl = async () => {
+    const validated = validateAndNormalizeApiBaseUrl(apiUrlDraft)
+    if (!validated.ok) {
+      setApiUrlError(validated.error)
+      return
+    }
+
+    setIsSavingApiUrl(true)
+    try {
+      await setApiBaseUrl(validated.url)
+      setErrorMessage(null)
+      setApiModalOpen(false)
+      showToast("API URL updated")
+    } catch (error) {
+      setApiUrlError(
+        error instanceof Error ? error.message : "Could not save API URL."
+      )
+    } finally {
+      setIsSavingApiUrl(false)
+    }
+  }
+
+  const handleResetApiUrl = async () => {
+    setIsSavingApiUrl(true)
+    try {
+      await resetApiBaseUrl()
+      setErrorMessage(null)
+      setApiUrlError(null)
+      setApiModalOpen(false)
+      showToast("API URL reset to default")
+    } catch {
+      setApiUrlError("Could not reset API URL.")
+    } finally {
+      setIsSavingApiUrl(false)
+    }
+  }
 
   const handleSubmit = async () => {
     setErrorMessage(null)
@@ -75,7 +155,7 @@ export function AuthScreen() {
         setErrorMessage(error.getFriendlyMessage())
       } else {
         setErrorMessage(
-          `Could not reach ${API_BASE_URL}. Make sure your API server is running.`
+          `Could not reach ${getApiBaseUrl()}. Make sure your API server is running.`
         )
       }
     }
@@ -264,11 +344,194 @@ export function AuthScreen() {
             </Pressable>
           </GlassCard>
 
-          <Text style={[styles.endpointHint, { color: theme.textMuted }]}>
-            API: {API_BASE_URL}
-          </Text>
+          <Pressable
+            onPress={openApiModal}
+            accessibilityRole="button"
+            accessibilityLabel="Change API URL"
+            style={({ pressed }) => [
+              styles.endpointButton,
+              {
+                borderColor: theme.border,
+                backgroundColor: theme.surface,
+              },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <Server size={13} color={theme.textMuted} />
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="middle"
+              style={[styles.endpointHint, { color: theme.textMuted }]}
+            >
+              API: {apiBaseUrl}
+            </Text>
+            <Pencil size={12} color={theme.textSecondary} />
+          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={apiModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={closeApiModal}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={[
+            styles.modalBackdrop,
+            { backgroundColor: theme.modalBackdrop },
+          ]}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeApiModal} />
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: theme.modalSurface,
+                borderColor: theme.borderStrong,
+              },
+            ]}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                API Server
+              </Text>
+              <Pressable
+                onPress={closeApiModal}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Close API server settings"
+              >
+                <X size={18} color={theme.textPrimary} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.modalSubtitle, { color: theme.textMuted }]}>
+              Point Prism to a self-hosted or local Finance Tracker backend.
+            </Text>
+
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                Base URL
+              </Text>
+              <TextInput
+                value={apiUrlDraft}
+                onChangeText={(text) => {
+                  setApiUrlDraft(text)
+                  if (apiUrlError) setApiUrlError(null)
+                }}
+                placeholder={DEFAULT_API_BASE_URL}
+                placeholderTextColor={theme.placeholder}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+                returnKeyType="done"
+                onSubmitEditing={() => void handleSaveApiUrl()}
+                style={inputStyle}
+              />
+            </View>
+
+            <View style={styles.presetRow}>
+              {apiPresets.map((preset) => {
+                const active =
+                  apiUrlDraft.trim().replace(/\/+$/, "") === preset.url
+                return (
+                  <Pressable
+                    key={preset.label}
+                    onPress={() => {
+                      setApiUrlDraft(preset.url)
+                      setApiUrlError(null)
+                    }}
+                    style={[
+                      styles.presetChip,
+                      active
+                        ? {
+                            backgroundColor: theme.primaryBg,
+                            borderColor: theme.primaryBg,
+                          }
+                        : {
+                            backgroundColor: theme.surfaceSubtle,
+                            borderColor: theme.border,
+                          },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.presetText,
+                        {
+                          color: active
+                            ? theme.primaryText
+                            : theme.textSecondary,
+                        },
+                      ]}
+                    >
+                      {preset.label}
+                    </Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+
+            {apiUrlError && (
+              <View
+                style={[
+                  styles.errorBox,
+                  {
+                    backgroundColor: theme.negativeBg,
+                    borderColor: theme.negativeBorder,
+                  },
+                ]}
+              >
+                <Text style={[styles.errorText, { color: theme.negative }]}>
+                  {apiUrlError}
+                </Text>
+              </View>
+            )}
+
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => void handleResetApiUrl()}
+                disabled={isSavingApiUrl}
+                style={({ pressed }) => [
+                  styles.resetBtn,
+                  {
+                    borderColor: theme.border,
+                    backgroundColor: theme.surfaceSubtle,
+                  },
+                  pressed && { opacity: 0.75 },
+                ]}
+              >
+                <Text
+                  style={[styles.resetBtnText, { color: theme.textSecondary }]}
+                >
+                  Reset
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleSaveApiUrl()}
+                disabled={isSavingApiUrl}
+                style={({ pressed }) => [
+                  styles.saveBtn,
+                  { backgroundColor: theme.primaryBg },
+                  pressed && { transform: [{ scale: 0.98 }] },
+                ]}
+              >
+                {isSavingApiUrl ? (
+                  <ActivityIndicator color={theme.primaryText} />
+                ) : (
+                  <Text
+                    style={[styles.saveBtnText, { color: theme.primaryText }]}
+                  >
+                    Save URL
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   )
 }
@@ -357,8 +620,88 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
   },
+  endpointButton: {
+    alignSelf: "center",
+    maxWidth: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 9999,
+    borderWidth: 1,
+  },
   endpointHint: {
-    textAlign: "center",
-    fontSize: 11.5,
+    flexShrink: 1,
+    fontSize: 12,
+    fontWeight: "500",
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: 20,
+  },
+  modalCard: {
+    width: "100%",
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  presetRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  presetChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 9999,
+    borderWidth: 1,
+  },
+  presetText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 2,
+  },
+  resetBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  resetBtnText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  saveBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
   },
 })
