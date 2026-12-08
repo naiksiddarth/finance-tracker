@@ -6,7 +6,6 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native"
-import * as Haptics from "expo-haptics"
 import { Home, Plus, Settings, Users, Wallet } from "lucide-react-native"
 import Animated, {
   useAnimatedStyle,
@@ -16,6 +15,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { GlassPill } from "@/components/ui/GlassPill"
 import { useLiquidTheme } from "@/context/ThemeContext"
+import { triggerHaptic } from "@/utils/haptics"
 
 export type TabRoute = "home" | "accounts" | "split" | "settings"
 
@@ -102,7 +102,9 @@ export function FloatingNavDock({
               <Pressable
                 key={tab.key}
                 onPress={() => {
-                  void Haptics.selectionAsync()
+                  if (tab.key !== activeTab) {
+                    triggerHaptic("selection")
+                  }
                   onChangeTab(tab.key)
                 }}
                 style={styles.navItem}
@@ -122,7 +124,7 @@ export function FloatingNavDock({
 
       <Pressable
         onPress={() => {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+          triggerHaptic("impact")
           onPressAdd()
         }}
         accessibilityLabel="Add Transaction"

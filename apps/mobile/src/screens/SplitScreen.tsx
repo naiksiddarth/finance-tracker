@@ -7,6 +7,7 @@ import { GlassPill } from "@/components/ui/GlassPill"
 import { useAuth } from "@/context/AuthContext"
 import { useLiquidTheme } from "@/context/ThemeContext"
 import { formatMoney } from "@/utils/format"
+import { triggerHaptic } from "@/utils/haptics"
 
 interface SplitItem {
   id: string
@@ -74,6 +75,7 @@ export function SplitScreen() {
       item.id === id ? { ...item, settled: !item.settled } : item
     )
     updateSplits(next)
+    triggerHaptic("success")
     showToast(
       !target.settled
         ? `Marked "${target.group}" as settled`
@@ -160,6 +162,7 @@ export function SplitScreen() {
           <Pressable
             onPress={() => {
               updateSplits(INITIAL_SPLITS)
+              triggerHaptic("success")
               showToast("Sample splits restored")
             }}
             style={[

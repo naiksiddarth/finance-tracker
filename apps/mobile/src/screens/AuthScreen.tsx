@@ -27,6 +27,7 @@ import { GlassCard } from "@/components/ui/GlassCard"
 import { SegmentedControl } from "@/components/ui/SegmentedControl"
 import { useAuth } from "@/context/AuthContext"
 import { useLiquidTheme } from "@/context/ThemeContext"
+import { triggerHaptic } from "@/utils/haptics"
 
 type AuthMode = "login" | "register"
 
@@ -79,6 +80,7 @@ export function AuthScreen() {
   const handleSaveApiUrl = async () => {
     const validated = validateAndNormalizeApiBaseUrl(apiUrlDraft)
     if (!validated.ok) {
+      triggerHaptic("error")
       setApiUrlError(validated.error)
       return
     }
@@ -88,8 +90,10 @@ export function AuthScreen() {
       await setApiBaseUrl(validated.url)
       setErrorMessage(null)
       setApiModalOpen(false)
+      triggerHaptic("success")
       showToast("API URL updated")
     } catch (error) {
+      triggerHaptic("error")
       setApiUrlError(
         error instanceof Error ? error.message : "Could not save API URL."
       )
@@ -105,8 +109,10 @@ export function AuthScreen() {
       setErrorMessage(null)
       setApiUrlError(null)
       setApiModalOpen(false)
+      triggerHaptic("success")
       showToast("API URL reset to default")
     } catch {
+      triggerHaptic("error")
       setApiUrlError("Could not reset API URL.")
     } finally {
       setIsSavingApiUrl(false)
@@ -119,26 +125,32 @@ export function AuthScreen() {
     try {
       if (mode === "login") {
         if (!identifier.trim() || password.length < 6) {
+          triggerHaptic("error")
           setErrorMessage(
             "Enter your email or username and a password (min 6 chars)."
           )
           return
         }
         await login({ identifier: identifier.trim(), password })
+        triggerHaptic("success")
       } else {
         if (username.trim().length < 4) {
+          triggerHaptic("error")
           setErrorMessage("Username must be at least 4 characters.")
           return
         }
         if (!email.trim()) {
+          triggerHaptic("error")
           setErrorMessage("Please enter a valid email address.")
           return
         }
         if (password.length < 6) {
+          triggerHaptic("error")
           setErrorMessage("Password must be at least 6 characters.")
           return
         }
         if (password !== confirmPassword) {
+          triggerHaptic("error")
           setErrorMessage("Passwords do not match.")
           return
         }
@@ -149,8 +161,10 @@ export function AuthScreen() {
           password,
           confirmPassword,
         })
+        triggerHaptic("success")
       }
     } catch (error) {
+      triggerHaptic("error")
       if (error instanceof ApiError) {
         setErrorMessage(error.getFriendlyMessage())
       } else {

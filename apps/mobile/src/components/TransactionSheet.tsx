@@ -28,6 +28,7 @@ import {
 } from "@/hooks/useTransactions"
 import type { ApiTransaction } from "@/types/api"
 import { formatMoney } from "@/utils/format"
+import { triggerHaptic } from "@/utils/haptics"
 
 interface TransactionSheetProps {
   visible: boolean
@@ -118,6 +119,7 @@ function TransactionSheetBody({
   const handleCreateQuickCategory = async () => {
     const trimmed = newCatName.trim()
     if (trimmed.length < 3) {
+      triggerHaptic("error")
       setErrorMsg("Category name must be at least 3 characters.")
       return
     }
@@ -130,8 +132,10 @@ function TransactionSheetBody({
       setSelectedCategoryId(created._id)
       setAddingCat(false)
       setNewCatName("")
+      triggerHaptic("success")
       showToast(`Category "${created.name}" added`)
     } catch (err) {
+      triggerHaptic("error")
       setErrorMsg(
         err instanceof ApiError
           ? err.getFriendlyMessage()
@@ -144,14 +148,17 @@ function TransactionSheetBody({
     setErrorMsg(null)
     const numericAmount = Number(amountText)
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      triggerHaptic("error")
       setErrorMsg("Enter a valid amount greater than 0.")
       return
     }
     if (!accountId) {
+      triggerHaptic("error")
       setErrorMsg("Please select an account.")
       return
     }
     if (!categoryId) {
+      triggerHaptic("error")
       setErrorMsg("Please select a category.")
       return
     }
@@ -166,6 +173,7 @@ function TransactionSheetBody({
           date: txDate.toISOString(),
           description: description.trim(),
         })
+        triggerHaptic("success")
         showToast("Transaction updated")
       } else {
         await createTx.mutateAsync({
@@ -176,10 +184,12 @@ function TransactionSheetBody({
           category: categoryId,
           description: description.trim() || undefined,
         })
+        triggerHaptic("success")
         showToast(`Saved ${formatMoney(numericAmount, currency, false)}`)
       }
       onClose()
     } catch (err) {
+      triggerHaptic("error")
       setErrorMsg(
         err instanceof ApiError
           ? err.getFriendlyMessage()
@@ -202,10 +212,12 @@ function TransactionSheetBody({
             void deleteTx
               .mutateAsync(editingTransaction._id)
               .then(() => {
+                triggerHaptic("success")
                 showToast("Transaction deleted")
                 onClose()
               })
               .catch((err) => {
+                triggerHaptic("error")
                 setErrorMsg(
                   err instanceof ApiError
                     ? err.getFriendlyMessage()

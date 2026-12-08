@@ -46,6 +46,7 @@ import {
 import { useTransactions } from "@/hooks/useTransactions"
 import type { Account } from "@/types/api"
 import { formatMoney } from "@/utils/format"
+import { triggerHaptic } from "@/utils/haptics"
 
 type AccountFilter = "all" | AccountType
 type BalanceMode = "opening" | "reconcile"
@@ -243,6 +244,7 @@ export function AccountsScreen() {
   )
 
   const openAddModal = () => {
+    triggerHaptic("impact")
     setEditingAccount(null)
     setAccountName("")
     setAccountType(filter === "all" ? AccountType.BANK : filter)
@@ -313,6 +315,7 @@ export function AccountsScreen() {
     if (!initialModalAccount) return
     const parsed = Number(balanceInputText)
     if (!Number.isFinite(parsed)) {
+      triggerHaptic("error")
       setBalanceFormError("Enter a valid numeric balance.")
       return
     }
@@ -330,10 +333,12 @@ export function AccountsScreen() {
       })
       const savedName = initialModalAccount.name
       setInitialModalAccount(null)
+      triggerHaptic("success")
       showToast(
         `Initial balance for "${savedName}" set to ${formatMoney(nextInitial, initialModalAccount.currency, false)}`
       )
     } catch (err) {
+      triggerHaptic("error")
       setBalanceFormError(
         err instanceof ApiError
           ? err.getFriendlyMessage()
@@ -345,12 +350,14 @@ export function AccountsScreen() {
   const handleSaveAccount = async () => {
     const trimmedName = accountName.trim()
     if (!trimmedName) {
+      triggerHaptic("error")
       setAccountFormError("Please enter an account name.")
       return
     }
 
     const parsedInitial = Number(initialBalanceText)
     if (!Number.isFinite(parsedInitial)) {
+      triggerHaptic("error")
       setAccountFormError("Enter a valid numeric initial balance.")
       return
     }
@@ -387,6 +394,7 @@ export function AccountsScreen() {
         })
         setAccountModalOpen(false)
         setEditingAccount(null)
+        triggerHaptic("success")
         showToast(`Updated "${trimmedName}"`)
       } else {
         const created = await createAccount.mutateAsync({
@@ -404,9 +412,11 @@ export function AccountsScreen() {
           })
         }
         setAccountModalOpen(false)
+        triggerHaptic("success")
         showToast(`Added "${trimmedName}" account`)
       }
     } catch (err) {
+      triggerHaptic("error")
       setAccountFormError(
         err instanceof ApiError
           ? err.getFriendlyMessage()
@@ -426,10 +436,12 @@ export function AccountsScreen() {
         setAccountModalOpen(false)
         setEditingAccount(null)
       }
+      triggerHaptic("success")
       showToast(
         nextArchived ? `Archived "${acc.name}"` : `Restored "${acc.name}"`
       )
     } catch (err) {
+      triggerHaptic("error")
       const msg =
         err instanceof ApiError
           ? err.getFriendlyMessage()

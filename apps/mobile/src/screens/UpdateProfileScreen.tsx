@@ -27,6 +27,7 @@ import { GlassCard } from "@/components/ui/GlassCard"
 import { useAuth } from "@/context/AuthContext"
 import { useLiquidTheme } from "@/context/ThemeContext"
 import type { UpdateProfilePayload } from "@/types/api"
+import { triggerHaptic } from "@/utils/haptics"
 
 interface UpdateProfileScreenProps {
   onBack: () => void
@@ -84,6 +85,7 @@ export function UpdateProfileScreen({ onBack }: UpdateProfileScreenProps) {
     const trimmedName = name.trim()
     const previousName = (user?.name ?? "").trim()
     if (previousName.length > 0 && trimmedName.length === 0) {
+      triggerHaptic("error")
       setErrorMsg("Name cannot be empty.")
       return
     }
@@ -93,11 +95,13 @@ export function UpdateProfileScreen({ onBack }: UpdateProfileScreenProps) {
     if (trimmedAge.length > 0) {
       const numericAge = Number(trimmedAge)
       if (!Number.isInteger(numericAge) || numericAge < 0) {
+        triggerHaptic("error")
         setErrorMsg("Age must be a whole number (0 or greater).")
         return
       }
       parsedAge = numericAge
     } else if (user?.age !== undefined) {
+      triggerHaptic("error")
       setErrorMsg("Age cannot be cleared once set.")
       return
     }
@@ -139,8 +143,10 @@ export function UpdateProfileScreen({ onBack }: UpdateProfileScreenProps) {
         tasks.push(updateCurrency(selectedCurrency))
       }
       await Promise.all(tasks)
+      triggerHaptic("success")
       showToast("Profile updated")
     } catch (err) {
+      triggerHaptic("error")
       setErrorMsg(
         err instanceof ApiError
           ? err.getFriendlyMessage()

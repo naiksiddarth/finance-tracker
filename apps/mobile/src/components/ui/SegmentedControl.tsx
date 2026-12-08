@@ -14,6 +14,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated"
 import { useLiquidTheme } from "@/context/ThemeContext"
+import { triggerHaptic } from "@/utils/haptics"
 
 export interface SegmentOption<T extends string> {
   value: T
@@ -111,7 +112,12 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={option.value}
             onLayout={handleSegmentLayout(option.value)}
-            onPress={() => onChange(option.value)}
+            onPress={() => {
+              if (option.value !== value) {
+                triggerHaptic("selection")
+              }
+              onChange(option.value)
+            }}
             style={[
               styles.button,
               equalWidth && styles.buttonEqual,

@@ -7,6 +7,12 @@ import React, {
 } from "react"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { APP_THEMES, type AppTheme, type ThemeKey } from "@/theme/themes"
+import {
+  isHapticMode,
+  setCurrentHapticMode,
+  triggerHaptic,
+  type HapticMode,
+} from "@/utils/haptics"
 
 const PREFS_STORAGE_KEY = "@prism/preferences_v1"
 
@@ -15,6 +21,7 @@ interface StoredPreferences {
   privacyOnLaunch: boolean
   budgetAlertEnabled: boolean
   budgetThreshold: number
+  hapticMode: HapticMode
 }
 
 const DEFAULT_PREFS: StoredPreferences = {
@@ -22,6 +29,7 @@ const DEFAULT_PREFS: StoredPreferences = {
   privacyOnLaunch: false,
   budgetAlertEnabled: true,
   budgetThreshold: 50000,
+  hapticMode: "standard",
 }
 
 interface ThemeContextValue {
@@ -36,6 +44,8 @@ interface ThemeContextValue {
   budgetAlertEnabled: boolean
   setBudgetAlertEnabled: (enabled: boolean) => void
   budgetThreshold: number
+  hapticMode: HapticMode
+  setHapticMode: (mode: HapticMode) => void
   toastMessage: string | null
   showToast: (message: string) => void
 }
@@ -65,7 +75,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             typeof parsed.budgetThreshold === "number"
               ? parsed.budgetThreshold
               : DEFAULT_PREFS.budgetThreshold,
+          hapticMode: isHapticMode(parsed.hapticMode)
+            ? parsed.hapticMode
+            : DEFAULT_PREFS.hapticMode,
         }
+        setCurrentHapticMode(next.hapticMode)
         setPrefs(next)
         if (next.privacyOnLaunch) {
           setIsMasked(true)
@@ -107,7 +121,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [updatePrefs]
   )
 
+  const setHapticMode = useCallback(
+    (hapticMode: HapticMode) => {
+      setCurrentHapticMode(hapticMode)
+      updatePrefs((prev) => ({ ...prev, hapticMode }))
+    },
+    [updatePrefs]
+  )
+
   const toggleMasked = useCallback(() => {
+    triggerHaptic("selection")
     setIsMasked((prev) => !prev)
   }, [])
 
@@ -135,6 +158,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         budgetAlertEnabled: prefs.budgetAlertEnabled,
         setBudgetAlertEnabled,
         budgetThreshold: prefs.budgetThreshold,
+        hapticMode: prefs.hapticMode,
+        setHapticMode,
         toastMessage,
         showToast,
       }}
