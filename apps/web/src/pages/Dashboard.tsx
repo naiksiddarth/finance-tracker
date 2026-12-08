@@ -6,15 +6,19 @@ import {
   PiggyBank,
   Download,
 } from "lucide-react"
-import { MOCK_BUDGET_SNAPSHOT } from "@/data/mock-data"
+import { BudgetStatus } from "@finance-tracker/shared/constants/budget"
 import { Button } from "@workspace/ui/components/button"
 import { ButtonGroup } from "@workspace/ui/components/button-group"
 import { Card, CardContent } from "@workspace/ui/components/card"
 import { useAuth } from "@/hooks/use-auth"
+import { useBudget } from "@/hooks/use-budget"
 import { formatCurrency } from "@/lib/currency"
 import { apiRequest } from "@/api/client"
 import { TRANSACTIONS_CHANGED_EVENT } from "@/lib/transactions"
-import type { Transaction } from "@/types/finance"
+import type {
+  BudgetSnapshot as BudgetSnapshotType,
+  Transaction,
+} from "@/types/finance"
 import { useCategories } from "@/hooks/use-categories"
 
 import { MetricCard } from "../components/finance/MetricCard"
@@ -54,6 +58,7 @@ interface DashboardMetrics {
 export function Dashboard() {
   const { user, currency } = useAuth()
   const { data: categories = [] } = useCategories()
+  const { data: budgetSummary } = useBudget()
   const [transactions, setTransactions] = React.useState<Transaction[]>([])
   const [isLoadingTransactions, setIsLoadingTransactions] = React.useState(true)
   const [metrics, setMetrics] = React.useState<DashboardMetrics | null>(null)
@@ -347,7 +352,60 @@ export function Dashboard() {
         {
           <div className="space-y-gutter lg:col-span-5">
             <SpendingByCategory categories={categorySpending} />
-            <BudgetSnapshot snapshot={MOCK_BUDGET_SNAPSHOT} />
+            <BudgetSnapshot
+              snapshot={React.useMemo<BudgetSnapshotType>(() => {
+                if (!budgetSummary) {
+                  return {
+                    spent: 0,
+                    limit: 0,
+                    alerts: [
+                      {
+                        title: "50/30/20 Plan",
+                        description:
+                          "Configure your monthly Needs, Wants, Savings & category limits.",
+                        status: "success",
+                      },
+                    ],
+                  }
+                }
+
+                const alerts: BudgetSnapshotType["alerts"] = [
+                  {
+                    title: "Needs",
+                    description: `${formatCurrency(budgetSummary.buckets.need.actual, currency)} of ${formatCurrency(budgetSummary.buckets.need.target, currency)}`,
+                    status:
+                      budgetSummary.buckets.need.status ===
+                      BudgetStatus.ON_TRACK
+                        ? "success"
+                        : "warning",
+                  },
+                  {
+                    title: "Wants",
+                    description: `${formatCurrency(budgetSummary.buckets.want.actual, currency)} of ${formatCurrency(budgetSummary.buckets.want.target, currency)}`,
+                    status:
+                      budgetSummary.buckets.want.status ===
+                      BudgetStatus.ON_TRACK
+                        ? "success"
+                        : "warning",
+                  },
+                  {
+                    title: "Savings",
+                    description: `${formatCurrency(budgetSummary.buckets.saving.actual, currency)} of ${formatCurrency(budgetSummary.buckets.saving.target, currency)}`,
+                    status:
+                      budgetSummary.buckets.saving.status ===
+                      BudgetStatus.EXCEEDED
+                        ? "warning"
+                        : "success",
+                  },
+                ]
+
+                return {
+                  spent: budgetSummary.overall.spent,
+                  limit: budgetSummary.overall.limit,
+                  alerts,
+                }
+              }, [budgetSummary, currency])}
+            />
 
             <Card className="gap-0 rounded-lg border border-border bg-muted p-5 shadow-sm ring-0">
               <CardContent className="flex items-center justify-between gap-3 p-0">

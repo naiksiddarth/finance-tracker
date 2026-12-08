@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle } from "lucide-react"
+import { Link } from "react-router-dom"
 import type { BudgetSnapshot as BudgetSnapshotType } from "@/types/finance"
 import { cn } from "@workspace/ui/lib/utils"
 import { useAuth } from "@/hooks/use-auth"
@@ -10,7 +11,8 @@ interface BudgetSnapshotProps {
 
 export function BudgetSnapshot({ snapshot }: BudgetSnapshotProps) {
   const { currency } = useAuth()
-  const percentageUsed = Math.round((snapshot.spent / snapshot.limit) * 100)
+  const percentageUsed =
+    snapshot.limit > 0 ? Math.round((snapshot.spent / snapshot.limit) * 100) : 0
 
   const formattedSpent = formatCurrency(snapshot.spent, currency)
   const formattedLimit = formatCurrency(snapshot.limit, currency)
@@ -18,11 +20,19 @@ export function BudgetSnapshot({ snapshot }: BudgetSnapshotProps) {
   return (
     <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
       <div className="flex items-center justify-between pb-3">
-        <h2 className="headline-sm font-semibold text-foreground">
-          Monthly Budget Snapshot
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 className="headline-sm font-semibold text-foreground">
+            Monthly Budget Snapshot
+          </h2>
+          <Link
+            to="/budgets"
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            Manage
+          </Link>
+        </div>
         <span className="numeric-sm font-semibold text-foreground">
-          {percentageUsed}% Used
+          {snapshot.limit > 0 ? `${percentageUsed}% Used` : "No Limit"}
         </span>
       </div>
 
@@ -36,7 +46,7 @@ export function BudgetSnapshot({ snapshot }: BudgetSnapshotProps) {
         <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
           <div
             className="h-2 rounded-full bg-primary"
-            style={{ width: `${percentageUsed}%` }}
+            style={{ width: `${Math.min(Math.max(percentageUsed, 0), 100)}%` }}
           ></div>
         </div>
       </div>

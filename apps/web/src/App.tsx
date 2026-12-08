@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom"
 import { AppLayout } from "@/components/layout/AppLayout"
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute"
 import { Dashboard } from "@/pages/Dashboard"
+import { Budgets } from "@/pages/Budgets"
 import { Transactions } from "@/pages/Transactions"
 import { Placeholder } from "@/pages/Placeholder"
 import { Login } from "@/pages/Login"
@@ -30,7 +31,7 @@ export function App() {
               path="/analytics"
               element={<Placeholder title="Analytics" />}
             />
-            <Route path="/budgets" element={<Placeholder title="Budgets" />} />
+            <Route path="/budgets" element={<Budgets />} />
             <Route
               path="/settings"
               element={<Placeholder title="Settings" />}
