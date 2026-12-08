@@ -27,6 +27,7 @@ const updateAccountSchema = z
     type: z.enum(AccountTypeValues).optional(),
     currency: z.enum(CurrencyValues).optional(),
     isArchived: z.boolean().optional(),
+    initialBalance: z.number().optional(),
     creditCardDetails: creditCardDetailsSchema.optional(),
   })
   .refine((data) => Object.keys(data).some((key) => key !== "accountId"), {

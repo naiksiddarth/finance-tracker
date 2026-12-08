@@ -18,6 +18,11 @@ describe("account API", () => {
     expect(created.status).toBe(200)
     expect(created.body.statusCode).toBe(201)
 
+    await Account.findByIdAndUpdate(accountId, {
+      initialBalance: 100,
+      balance: 230,
+    })
+
     const response = await request(app)
       .put("/api/account")
       .set("Authorization", `Bearer ${user.accessToken}`)
@@ -31,9 +36,41 @@ describe("account API", () => {
     })
     const persistedAccount = await Account.findById(accountId).lean()
     expect(persistedAccount?.name).toBe("Daily spending")
+    expect(persistedAccount?.initialBalance).toBe(100)
+    expect(persistedAccount?.balance).toBe(230)
     expect(persistedAccount?.userId.toString()).toBe(ownerId)
   })
+  it("adjusts the current balance by the initial balance change", async () => {
+    const user = await registerUser(request(app))
+    const created = await request(app)
+      .post("/api/account")
+      .set("Authorization", `Bearer ${user.accessToken}`)
+      .send({ name: "Cash", type: "cash", currency: "INR" })
+    const accountId = created.body.data.account._id as string
 
+    expect(created.status).toBe(200)
+    expect(created.body.statusCode).toBe(201)
+
+    await Account.findByIdAndUpdate(accountId, {
+      initialBalance: 100,
+      balance: 230,
+    })
+
+    const response = await request(app)
+      .put("/api/account")
+      .set("Authorization", `Bearer ${user.accessToken}`)
+      .send({ accountId, initialBalance: 150 })
+
+    expect(response.status).toBe(200)
+    expect(response.body.data.account).toMatchObject({
+      _id: accountId,
+      initialBalance: 150,
+      balance: 280,
+    })
+    const persistedAccount = await Account.findById(accountId).lean()
+    expect(persistedAccount?.initialBalance).toBe(150)
+    expect(persistedAccount?.balance).toBe(280)
+  })
   it("rejects attempts to change the account owner", async () => {
     const owner = await registerUser(request(app))
     const otherUser = await registerUser(request(app), {
