@@ -45,4 +45,23 @@ const createAccount = asyncHandler(async (req, res) => {
 
   res.json(new ApiResponse(201, { account }, "Account created successfully"))
 })
-export { getAccounts, createAccount }
+
+const updateAccount = asyncHandler(async (req, res) => {
+  if (!req.user?._id) {
+    throw new AppError(401, ERROR_CODES.UNAUTHORIZED, "Unauthorized")
+  }
+  const { accountId, ...updateData } = req.body
+  const account = await Account.findOneAndUpdate(
+    { _id: accountId, userId: req.user._id },
+    updateData,
+    { returnDocument: "after", runValidators: true }
+  )
+
+  if (!account) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "Account not found")
+  }
+
+  res.json(new ApiResponse(200, { account }, "Account updated successfully"))
+})
+
+export { getAccounts, createAccount, updateAccount }

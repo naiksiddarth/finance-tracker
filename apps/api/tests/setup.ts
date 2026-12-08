@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll } from "vitest"
 
 import { Metric } from "@finance-tracker/db/metrics"
 import { Transaction } from "@finance-tracker/db/transaction"
+import { Account } from "@finance-tracker/db/account"
 import { User } from "@finance-tracker/db/user"
 import { SessionModel } from "@finance-tracker/db/session"
 
@@ -18,6 +19,7 @@ beforeAll(async () => {
   await mongoose.connect(mongoServer.getUri())
   await Promise.all([
     User.syncIndexes(),
+    Account.syncIndexes(),
     Transaction.syncIndexes(),
     Metric.syncIndexes(),
     SessionModel.syncIndexes(),
@@ -27,6 +29,7 @@ beforeAll(async () => {
 afterEach(async () => {
   await Promise.all([
     User.deleteMany({}),
+    Account.deleteMany({}),
     Transaction.deleteMany({}),
     Metric.deleteMany({}),
     SessionModel.deleteMany({}),
