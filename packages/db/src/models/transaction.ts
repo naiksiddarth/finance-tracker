@@ -1,15 +1,19 @@
 import mongoose from "mongoose"
 
-import { TransactionTypeValues } from "@finance-tracker/shared/constants/transactions"
-import type { TransactionType } from "@finance-tracker/shared/constants/transactions"
+import {
+  TransactionType,
+  TransactionTypeValues,
+} from "@finance-tracker/shared/constants/transactions"
+import type { TransactionType as TransactionTypeValue } from "@finance-tracker/shared/constants/transactions"
 import { Metric } from "./metrics.ts"
 
 export interface ITransaction {
   user: mongoose.Types.ObjectId
   account: mongoose.Types.ObjectId
+  toAccount?: mongoose.Types.ObjectId
   amount: number
   category: mongoose.Types.ObjectId
-  type: TransactionType
+  type: TransactionTypeValue
   date: Date
   description: string
 }
@@ -20,6 +24,10 @@ const TransactionSchema = new mongoose.Schema<ITransaction>(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Account",
       required: true,
+    },
+    toAccount: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Account",
     },
     user: {
       type: mongoose.Schema.Types.ObjectId,
@@ -54,6 +62,7 @@ const TransactionSchema = new mongoose.Schema<ITransaction>(
 )
 
 TransactionSchema.index({ user: 1, date: -1 })
+TransactionSchema.index({ user: 1, toAccount: 1, date: -1 })
 
 const transactionsBeforeUpdate = new WeakMap<object, ITransaction>()
 
@@ -62,6 +71,9 @@ export async function updateMetric(
   multiplier = 1,
   session: mongoose.ClientSession | null = null
 ): Promise<void> {
+  if (transaction.type === TransactionType.TRANSFER) {
+    return
+  }
   const month = new Date(
     Date.UTC(
       transaction.date.getUTCFullYear(),

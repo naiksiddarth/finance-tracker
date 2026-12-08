@@ -2,7 +2,7 @@ import "dotenv/config"
 import { app } from "./server.js"
 import mongoose from "mongoose"
 
-import { loadDefaultCategories } from "@finance-tracker/shared/cache/category"
+import { ensureDefaultCategories } from "@finance-tracker/shared/cache/category"
 
 const MONGODB_URI = process.env.MONGODB_URI
 const PORT = process.env.PORT || 3131
@@ -14,7 +14,7 @@ mongoose
   .connect(MONGODB_URI)
   .then(async () => {
     console.log("Connected to MongoDB")
-    await loadDefaultCategories()
+    await ensureDefaultCategories()
     app.listen(PORT, () => console.log(`Server listening on port ${PORT}`))
   })
   .catch((err) => {

@@ -13,7 +13,6 @@ import {
 } from "./helpers.ts"
 
 describe("transaction API", () => {
-
   it("rejects unauthenticated reads and writes", async () => {
     const [list, create, update, remove, currency] = await Promise.all([
       request(app).get("/api/transaction"),
@@ -116,7 +115,7 @@ describe("transaction API", () => {
       request(app),
       user.accessToken,
       {
-        type: "transfer" as "credit",
+        type: "invalid_type" as "credit",
         account: assets.account,
         category: assets.incomeCategory,
       }
@@ -279,7 +278,12 @@ describe("transaction API", () => {
     const malformed = await request(app)
       .put("/api/transaction")
       .set("Authorization", `Bearer ${user.accessToken}`)
-      .send({ _id: "not-an-object-id", amount: 10, account: assets.account, category: assets.incomeCategory })
+      .send({
+        _id: "not-an-object-id",
+        amount: 10,
+        account: assets.account,
+        category: assets.incomeCategory,
+      })
     const missing = await request(app)
       .delete("/api/transaction")
       .set("Authorization", `Bearer ${user.accessToken}`)
