@@ -38,4 +38,20 @@ const updateCurrency = asyncHandler(async (req, res) => {
     .status(200)
     .json(new ApiResponse(200, user, "Currency updated successfully"))
 })
-export { getUser, updateCurrency }
+
+const updateUserProfile = asyncHandler(async (req, res) => {
+  const user = await User.findByIdAndUpdate(req.user?._id, req.body, {
+    returnDocument: "after",
+    runValidators: true,
+  }).select("-password -refreshToken")
+
+  if (!user) {
+    throw new AppError(404, ERROR_CODES.NOT_FOUND, "User not found")
+  }
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, user, "User profile updated successfully"))
+})
+
+export { getUser, updateCurrency, updateUserProfile }

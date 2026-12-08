@@ -7,12 +7,20 @@ import {
   Currency,
   CurrencyValues,
 } from "@finance-tracker/shared/constants/transactions"
+import {
+  GenderValues,
+  type Gender,
+} from "@finance-tracker/shared/constants/gender"
 
 export interface IUser {
   _id: string
   username: string
   name: string
   email: string
+  age: number
+  gender: Gender
+  countryCode: string
+  phoneNumber: string
   currency: Currency
   password: string
   profilePicture: string
@@ -43,6 +51,19 @@ export const UserSchema = new mongoose.Schema<IUser, UserModel, IUserMethods>({
     type: String,
     required: true,
     unique: true,
+  },
+  age: {
+    type: Number,
+  },
+  gender: {
+    type: String,
+    enum: GenderValues,
+  },
+  countryCode: {
+    type: String,
+  },
+  phoneNumber: {
+    type: String,
   },
   currency: {
     type: String,
