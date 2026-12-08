@@ -13,6 +13,7 @@ export interface IAccount {
   userId: mongoose.Types.ObjectId
   name: string
   balance: number
+  initialBalance: number
   type: AccountType
   currency: Currency
   isArchived: boolean
@@ -41,6 +42,10 @@ const AccountSchema = new mongoose.Schema(
       type: String,
       enum: AccountTypeValues,
       default: "cash",
+    },
+    initialBalance: {
+      type: Number,
+      default: 0,
     },
     balance: {
       type: Number,
