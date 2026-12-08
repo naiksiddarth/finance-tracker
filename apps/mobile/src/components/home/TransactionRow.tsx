@@ -15,6 +15,7 @@ interface TransactionRowProps {
   transaction: ApiTransaction
   categoryName: string
   accountName: string
+  toAccountName?: string
   currency: Currency
   isMasked: boolean
   onPress: () => void
@@ -24,29 +25,42 @@ export function TransactionRow({
   transaction,
   categoryName,
   accountName,
+  toAccountName,
   currency,
   isMasked,
   onPress,
 }: TransactionRowProps) {
   const { theme } = useLiquidTheme()
   const isIncome = transaction.type === "credit"
+  const isTransfer = transaction.type === "transfer"
   const visual = getCategoryVisual(
     categoryName,
-    isIncome ? "income" : "expense",
+    isTransfer ? "transfer" : isIncome ? "income" : "expense",
     0,
     theme.isDark
   )
   const symbol = CurrencySymbols[currency] ?? "₹"
-  const prefix = isIncome ? "+" : "-"
+  const prefix = isTransfer ? "⇄ " : isIncome ? "+" : "-"
+
+  const accountSummary =
+    isTransfer && toAccountName
+      ? `${accountName} → ${toAccountName}`
+      : accountName
 
   const title = transaction.description?.trim() || categoryName
   const subtitle = transaction.description?.trim()
-    ? `${categoryName} • ${accountName}`
-    : accountName
+    ? `${categoryName} • ${accountSummary}`
+    : accountSummary
 
   const amountDisplay = isMasked
     ? `${prefix}${symbol} ••••`
     : `${prefix}${formatMoney(transaction.amount, currency, false)}`
+
+  const amountColor = isTransfer
+    ? theme.textPrimary
+    : isIncome
+      ? theme.positive
+      : theme.negative
 
   return (
     <Pressable
@@ -79,12 +93,7 @@ export function TransactionRow({
         </View>
 
         <View style={styles.right}>
-          <Text
-            style={[
-              styles.amount,
-              { color: isIncome ? theme.positive : theme.negative },
-            ]}
-          >
+          <Text style={[styles.amount, { color: amountColor }]}>
             {amountDisplay}
           </Text>
           <Text style={[styles.date, { color: theme.textMuted }]}>

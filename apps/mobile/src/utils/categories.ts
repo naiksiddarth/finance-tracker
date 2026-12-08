@@ -1,3 +1,5 @@
+import type { CategoryType } from "@finance-tracker/shared/constants/category"
+
 export interface CategoryVisual {
   color: string
   bg: string
@@ -12,6 +14,7 @@ export interface CategoryVisual {
     | "plane"
     | "graduation-cap"
     | "wallet"
+    | "arrow-left-right"
     | "tag"
 }
 
@@ -47,7 +50,7 @@ const LIGHT_PALETTE: CategoryVisual[] = [
 
 export function getCategoryVisual(
   name: string,
-  type: "income" | "expense" = "expense",
+  type: CategoryType = "expense",
   indexHint = 0,
   isDark = true
 ): CategoryVisual {
@@ -64,6 +67,20 @@ export function getCategoryVisual(
           color: "#15803D",
           bg: "#DCFCE7",
           iconName: "wallet",
+        }
+  }
+
+  if (type === "transfer") {
+    return isDark
+      ? {
+          color: "#38BDF8",
+          bg: "rgba(56, 189, 248, 0.16)",
+          iconName: "arrow-left-right",
+        }
+      : {
+          color: "#0369A1",
+          bg: "#E0F2FE",
+          iconName: "arrow-left-right",
         }
   }
 

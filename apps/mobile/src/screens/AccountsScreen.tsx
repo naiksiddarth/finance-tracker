@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native"
 import {
+  ArrowLeftRight,
   Banknote,
   ChevronDown,
   CreditCard,
@@ -33,6 +34,7 @@ import {
 } from "@finance-tracker/shared/constants/account"
 import { CurrencySymbols } from "@finance-tracker/shared/constants/transactions"
 import { ApiError } from "@/api/api-error"
+import { TransactionRow } from "@/components/home/TransactionRow"
 import { GlassCard } from "@/components/ui/GlassCard"
 import { GlassPill } from "@/components/ui/GlassPill"
 import { SegmentedControl } from "@/components/ui/SegmentedControl"
@@ -43,13 +45,15 @@ import {
   useCreateAccount,
   useUpdateAccount,
 } from "@/hooks/useAccounts"
+import { useCategories } from "@/hooks/useCategories"
 import { useTransactions } from "@/hooks/useTransactions"
-import type { Account } from "@/types/api"
+import type { Account, ApiTransaction } from "@/types/api"
 import { formatMoney } from "@/utils/format"
 import { triggerHaptic } from "@/utils/haptics"
 
 type AccountFilter = "all" | AccountType
 type BalanceMode = "opening" | "reconcile"
+type HistoryFilter = "all" | "debit" | "credit" | "transfer"
 
 const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   bank: "Bank",
@@ -115,7 +119,86 @@ function toggleNumericSign(raw: string): string {
   return `-${trimmed}`
 }
 
-export function AccountsScreen() {
+function getBillingCycleStart(billingCycleDay: number, now = new Date()): Date {
+  const year = now.getFullYear()
+  const month = now.getMonth()
+  const daysInCurrent = new Date(year, month + 1, 0).getDate()
+  const currentCycleDay = Math.min(Math.max(1, billingCycleDay), daysInCurrent)
+
+  if (now.getDate() >= currentCycleDay) {
+    return new Date(year, month, currentCycleDay, 0, 0, 0, 0)
+  }
+
+  const prevMonth = month === 0 ? 11 : month - 1
+  const prevYear = month === 0 ? year - 1 : year
+  const daysInPrev = new Date(prevYear, prevMonth + 1, 0).getDate()
+  const prevCycleDay = Math.min(Math.max(1, billingCycleDay), daysInPrev)
+  return new Date(prevYear, prevMonth, prevCycleDay, 0, 0, 0, 0)
+}
+
+function getDaysUntilDue(paymentDueDay: number, now = new Date()): number {
+  const todayStart = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    0,
+    0,
+    0,
+    0
+  )
+  const year = todayStart.getFullYear()
+  const month = todayStart.getMonth()
+  const daysInCurrent = new Date(year, month + 1, 0).getDate()
+  const dueCurrent = new Date(
+    year,
+    month,
+    Math.min(Math.max(1, paymentDueDay), daysInCurrent),
+    0,
+    0,
+    0,
+    0
+  )
+
+  if (dueCurrent.getTime() >= todayStart.getTime()) {
+    return Math.round(
+      (dueCurrent.getTime() - todayStart.getTime()) / 86_400_000
+    )
+  }
+
+  const nextMonth = month === 11 ? 0 : month + 1
+  const nextYear = month === 11 ? year + 1 : year
+  const daysInNext = new Date(nextYear, nextMonth + 1, 0).getDate()
+  const dueNext = new Date(
+    nextYear,
+    nextMonth,
+    Math.min(Math.max(1, paymentDueDay), daysInNext),
+    0,
+    0,
+    0,
+    0
+  )
+  return Math.round((dueNext.getTime() - todayStart.getTime()) / 86_400_000)
+}
+
+function formatShortDayMonth(date: Date): string {
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  })
+}
+
+interface AccountsScreenProps {
+  onOpenTransfer?: (preset?: {
+    accountId?: string
+    toAccountId?: string
+  }) => void
+  onEditTransaction?: (tx: ApiTransaction) => void
+}
+
+export function AccountsScreen({
+  onOpenTransfer,
+  onEditTransaction,
+}: AccountsScreenProps) {
   const insets = useSafeAreaInsets()
   const { currency } = useAuth()
   const { theme, isMasked, toggleMasked, showToast } = useLiquidTheme()
@@ -123,6 +206,7 @@ export function AccountsScreen() {
 
   const accountsQuery = useAccounts()
   const transactionsQuery = useTransactions()
+  const categoriesQuery = useCategories()
   const createAccount = useCreateAccount()
   const updateAccount = useUpdateAccount()
 
@@ -131,9 +215,23 @@ export function AccountsScreen() {
     () => transactionsQuery.data ?? [],
     [transactionsQuery.data]
   )
+  const categories = useMemo(
+    () => categoriesQuery.data ?? [],
+    [categoriesQuery.data]
+  )
+  const accountMap = useMemo(
+    () => new Map(accounts.map((a) => [a._id, a])),
+    [accounts]
+  )
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c._id, c])),
+    [categories]
+  )
 
   const [filter, setFilter] = useState<AccountFilter>("all")
   const [showArchived, setShowArchived] = useState(false)
+  const [historyAccount, setHistoryAccount] = useState<Account | null>(null)
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("all")
 
   // Add / Edit account modal state
   const [accountModalOpen, setAccountModalOpen] = useState(false)
@@ -143,6 +241,7 @@ export function AccountsScreen() {
   const [initialBalanceText, setInitialBalanceText] = useState("0")
   const [issuer, setIssuer] = useState("")
   const [creditLimitText, setCreditLimitText] = useState("")
+  const [billingCycleDayText, setBillingCycleDayText] = useState("")
   const [dueDayText, setDueDayText] = useState("")
   const [accountFormError, setAccountFormError] = useState<string | null>(null)
 
@@ -162,6 +261,14 @@ export function AccountsScreen() {
         activityDelta: current.activityDelta + signed,
         txCount: current.txCount + 1,
       })
+
+      if (tx.type === "transfer" && tx.toAccount) {
+        const dest = map.get(tx.toAccount) ?? { activityDelta: 0, txCount: 0 }
+        map.set(tx.toAccount, {
+          activityDelta: dest.activityDelta + tx.amount,
+          txCount: dest.txCount + 1,
+        })
+      }
     }
     return map
   }, [transactions])
@@ -251,6 +358,7 @@ export function AccountsScreen() {
     setInitialBalanceText("0")
     setIssuer("")
     setCreditLimitText("")
+    setBillingCycleDayText("")
     setDueDayText("")
     setAccountFormError(null)
     setAccountModalOpen(true)
@@ -265,6 +373,11 @@ export function AccountsScreen() {
     setCreditLimitText(
       acc.creditCardDetails?.creditLimit
         ? String(acc.creditCardDetails.creditLimit)
+        : ""
+    )
+    setBillingCycleDayText(
+      acc.creditCardDetails?.billingCycleDay
+        ? String(acc.creditCardDetails.billingCycleDay)
         : ""
     )
     setDueDayText(
@@ -365,13 +478,41 @@ export function AccountsScreen() {
     setAccountFormError(null)
     const isCredit = accountType === AccountType.CREDIT_CARD
     const parsedLimit = Number(creditLimitText)
+    const parsedCycleDay = parseInt(billingCycleDayText, 10)
     const parsedDueDay = parseInt(dueDayText, 10)
+
+    if (
+      isCredit &&
+      billingCycleDayText.trim().length > 0 &&
+      (!Number.isFinite(parsedCycleDay) ||
+        parsedCycleDay < 1 ||
+        parsedCycleDay > 31)
+    ) {
+      triggerHaptic("error")
+      setAccountFormError("Billing cycle day must be between 1 and 31.")
+      return
+    }
+
+    if (
+      isCredit &&
+      dueDayText.trim().length > 0 &&
+      (!Number.isFinite(parsedDueDay) || parsedDueDay < 1 || parsedDueDay > 31)
+    ) {
+      triggerHaptic("error")
+      setAccountFormError("Payment due day must be between 1 and 31.")
+      return
+    }
 
     const creditCardDetails = isCredit
       ? {
           ...(issuer.trim() ? { issuer: issuer.trim() } : {}),
           ...(Number.isFinite(parsedLimit) && parsedLimit > 0
             ? { creditLimit: parsedLimit }
+            : {}),
+          ...(Number.isFinite(parsedCycleDay) &&
+          parsedCycleDay >= 1 &&
+          parsedCycleDay <= 31
+            ? { billingCycleDay: parsedCycleDay }
             : {}),
           ...(Number.isFinite(parsedDueDay) &&
           parsedDueDay >= 1 &&
@@ -463,6 +604,7 @@ export function AccountsScreen() {
     const accentColor = getTypeAccentColor(acc.type, theme.isDark)
     const isCredit = acc.type === "credit_card"
     const creditLimit = acc.creditCardDetails?.creditLimit ?? 0
+    const billingCycleDay = acc.creditCardDetails?.billingCycleDay
     const dueDay = acc.creditCardDetails?.paymentDueDay
     const issuerName = acc.creditCardDetails?.issuer?.trim()
 
@@ -472,6 +614,22 @@ export function AccountsScreen() {
         ? Math.min(100, Math.round((usedAmount / creditLimit) * 100))
         : 0
     const availableCredit = Math.max(0, creditLimit - usedAmount)
+
+    const cycleStart =
+      isCredit && billingCycleDay ? getBillingCycleStart(billingCycleDay) : null
+    const cycleSpend = cycleStart
+      ? transactions.reduce((sum, tx) => {
+          if (tx.account === acc._id && tx.type === "debit") {
+            const d = new Date(tx.date)
+            if (d.getTime() >= cycleStart.getTime()) {
+              return sum + tx.amount
+            }
+          }
+          return sum
+        }, 0)
+      : null
+    const daysUntilDue = isCredit && dueDay ? getDaysUntilDue(dueDay) : null
+    const isDueSoon = daysUntilDue !== null && daysUntilDue <= 5
 
     const deltaSign =
       stats.activityDelta > 0 ? "+" : stats.activityDelta < 0 ? "-" : ""
@@ -486,119 +644,131 @@ export function AccountsScreen() {
         style={acc.isArchived ? styles.archivedCard : undefined}
         contentStyle={styles.accountCardContent}
       >
-        <View style={styles.accountTopRow}>
-          <View
-            style={[
-              styles.accountBadge,
-              {
-                backgroundColor: theme.surfaceSubtle,
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            <AccountTypeIcon type={acc.type} color={accentColor} />
-          </View>
-
-          <View style={styles.accountInfo}>
-            <View style={styles.accountTitleRow}>
-              <Text
-                numberOfLines={1}
-                style={[styles.accountName, { color: theme.textPrimary }]}
-              >
-                {acc.name}
-              </Text>
-              <View
-                style={[
-                  styles.typePill,
-                  {
-                    backgroundColor: theme.surfaceSubtle,
-                    borderColor: theme.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[styles.typePillText, { color: theme.textSecondary }]}
-                >
-                  {ACCOUNT_TYPE_LABELS[acc.type]}
-                </Text>
-              </View>
-            </View>
-
-            {issuerName ? (
-              <Text
-                numberOfLines={1}
-                style={[styles.issuerText, { color: theme.textMuted }]}
-              >
-                {issuerName}
-              </Text>
-            ) : null}
-
-            <View style={styles.submetaRow}>
-              <Text style={[styles.initialText, { color: theme.textMuted }]}>
-                Initial:{" "}
-                {isMasked
-                  ? `${symbol} ••••`
-                  : formatMoney(initialBalance, acc.currency, false)}
-              </Text>
-              <View
-                style={[
-                  styles.deltaPill,
-                  {
-                    backgroundColor:
-                      stats.activityDelta > 0
-                        ? theme.positiveBg
-                        : stats.activityDelta < 0
-                          ? theme.negativeBg
-                          : theme.surfaceSubtle,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.deltaText,
-                    {
-                      color:
-                        stats.activityDelta > 0
-                          ? theme.positive
-                          : stats.activityDelta < 0
-                            ? theme.negative
-                            : theme.textMuted,
-                    },
-                  ]}
-                >
-                  Activity {activityText}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.balanceCol}>
-            <Text
+        <Pressable
+          onPress={() => {
+            triggerHaptic("selection")
+            setHistoryFilter("all")
+            setHistoryAccount(acc)
+          }}
+          style={({ pressed }) => [pressed && { opacity: 0.85 }]}
+        >
+          <View style={styles.accountTopRow}>
+            <View
               style={[
-                styles.accountBalance,
+                styles.accountBadge,
                 {
-                  color:
-                    acc.balance < 0
-                      ? theme.negative
-                      : isCredit
-                        ? theme.textPrimary
-                        : acc.balance > 0
-                          ? theme.positive
-                          : theme.textPrimary,
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
                 },
               ]}
             >
-              {isMasked
-                ? `${symbol} •••••`
-                : formatMoney(acc.balance, acc.currency, true)}
-            </Text>
-            <Text style={[styles.txCountText, { color: theme.textMuted }]}>
-              {stats.txCount} {stats.txCount === 1 ? "txn" : "txns"}
-            </Text>
-          </View>
-        </View>
+              <AccountTypeIcon type={acc.type} color={accentColor} />
+            </View>
 
-        {isCredit && creditLimit > 0 && (
+            <View style={styles.accountInfo}>
+              <View style={styles.accountTitleRow}>
+                <Text
+                  numberOfLines={1}
+                  style={[styles.accountName, { color: theme.textPrimary }]}
+                >
+                  {acc.name}
+                </Text>
+                <View
+                  style={[
+                    styles.typePill,
+                    {
+                      backgroundColor: theme.surfaceSubtle,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.typePillText,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    {ACCOUNT_TYPE_LABELS[acc.type]}
+                  </Text>
+                </View>
+              </View>
+
+              {issuerName ? (
+                <Text
+                  numberOfLines={1}
+                  style={[styles.issuerText, { color: theme.textMuted }]}
+                >
+                  {issuerName}
+                </Text>
+              ) : null}
+
+              <View style={styles.submetaRow}>
+                <Text style={[styles.initialText, { color: theme.textMuted }]}>
+                  Initial:{" "}
+                  {isMasked
+                    ? `${symbol} ••••`
+                    : formatMoney(initialBalance, acc.currency, false)}
+                </Text>
+                <View
+                  style={[
+                    styles.deltaPill,
+                    {
+                      backgroundColor:
+                        stats.activityDelta > 0
+                          ? theme.positiveBg
+                          : stats.activityDelta < 0
+                            ? theme.negativeBg
+                            : theme.surfaceSubtle,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.deltaText,
+                      {
+                        color:
+                          stats.activityDelta > 0
+                            ? theme.positive
+                            : stats.activityDelta < 0
+                              ? theme.negative
+                              : theme.textMuted,
+                      },
+                    ]}
+                  >
+                    Activity {activityText}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.balanceCol}>
+              <Text
+                style={[
+                  styles.accountBalance,
+                  {
+                    color:
+                      acc.balance < 0
+                        ? theme.negative
+                        : isCredit
+                          ? theme.textPrimary
+                          : acc.balance > 0
+                            ? theme.positive
+                            : theme.textPrimary,
+                  },
+                ]}
+              >
+                {isMasked
+                  ? `${symbol} •••••`
+                  : formatMoney(acc.balance, acc.currency, true)}
+              </Text>
+              <Text style={[styles.txCountText, { color: theme.textMuted }]}>
+                {stats.txCount} {stats.txCount === 1 ? "txn" : "txns"}
+              </Text>
+            </View>
+          </View>
+        </Pressable>
+
+        {isCredit && (creditLimit > 0 || cycleStart !== null || dueDay) && (
           <View
             style={[
               styles.utilizationBox,
@@ -608,42 +778,100 @@ export function AccountsScreen() {
               },
             ]}
           >
-            <View style={styles.utilizationMeta}>
-              <Text
-                style={[styles.utilizationText, { color: theme.textMuted }]}
-              >
-                Used{" "}
-                {isMasked
-                  ? `${symbol} •••`
-                  : formatMoney(usedAmount, acc.currency, false)}{" "}
-                ({usedPct}%)
-              </Text>
-              <Text
-                style={[styles.utilizationText, { color: theme.textMuted }]}
-              >
-                Avail{" "}
-                {isMasked
-                  ? `${symbol} •••`
-                  : formatMoney(availableCredit, acc.currency, false)}
-                {dueDay ? ` • Due ${dueDay}` : ""}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.utilizationTrack,
-                { backgroundColor: theme.border },
-              ]}
-            >
-              <View
-                style={[
-                  styles.utilizationFill,
-                  {
-                    width: `${usedPct}%`,
-                    backgroundColor: accentColor,
-                  },
-                ]}
-              />
-            </View>
+            {creditLimit > 0 && (
+              <>
+                <View style={styles.utilizationMeta}>
+                  <Text
+                    style={[styles.utilizationText, { color: theme.textMuted }]}
+                  >
+                    Used{" "}
+                    {isMasked
+                      ? `${symbol} •••`
+                      : formatMoney(usedAmount, acc.currency, false)}{" "}
+                    ({usedPct}%)
+                  </Text>
+                  <Text
+                    style={[styles.utilizationText, { color: theme.textMuted }]}
+                  >
+                    Avail{" "}
+                    {isMasked
+                      ? `${symbol} •••`
+                      : formatMoney(availableCredit, acc.currency, false)}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.utilizationTrack,
+                    { backgroundColor: theme.border },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.utilizationFill,
+                      {
+                        width: `${usedPct}%`,
+                        backgroundColor: accentColor,
+                      },
+                    ]}
+                  />
+                </View>
+              </>
+            )}
+
+            {(cycleStart !== null || daysUntilDue !== null) && (
+              <View style={styles.cycleInsightsRow}>
+                {cycleStart !== null && cycleSpend !== null ? (
+                  <Text
+                    style={[
+                      styles.utilizationText,
+                      { color: theme.textSecondary },
+                    ]}
+                  >
+                    Cycle (since {formatShortDayMonth(cycleStart)}):{" "}
+                    {isMasked
+                      ? `${symbol} •••`
+                      : formatMoney(cycleSpend, acc.currency, false)}
+                  </Text>
+                ) : (
+                  <Text
+                    style={[styles.utilizationText, { color: theme.textMuted }]}
+                  >
+                    Due day {dueDay}
+                  </Text>
+                )}
+
+                {daysUntilDue !== null && (
+                  <View
+                    style={[
+                      styles.dueBadge,
+                      {
+                        backgroundColor: isDueSoon
+                          ? theme.negativeBg
+                          : theme.surfaceStrong,
+                        borderColor: isDueSoon
+                          ? theme.negativeBorder
+                          : theme.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.dueBadgeText,
+                        {
+                          color: isDueSoon
+                            ? theme.negative
+                            : theme.textSecondary,
+                        },
+                      ]}
+                    >
+                      {daysUntilDue === 0
+                        ? "Due today"
+                        : `Due in ${daysUntilDue}d`}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
           </View>
         )}
 
@@ -684,6 +912,55 @@ export function AccountsScreen() {
                 Edit
               </Text>
             </Pressable>
+
+            {onOpenTransfer &&
+              !acc.isArchived &&
+              isCredit &&
+              acc.balance < 0 &&
+              activeAccounts.some(
+                (other) =>
+                  other._id !== acc._id && other.currency === acc.currency
+              ) && (
+                <Pressable
+                  onPress={() => {
+                    triggerHaptic("impact")
+                    const source =
+                      activeAccounts.find(
+                        (other) =>
+                          other._id !== acc._id &&
+                          other.type !== AccountType.CREDIT_CARD &&
+                          other.currency === acc.currency
+                      ) ??
+                      activeAccounts.find(
+                        (other) =>
+                          other._id !== acc._id &&
+                          other.currency === acc.currency
+                      )
+                    onOpenTransfer({
+                      accountId: source?._id,
+                      toAccountId: acc._id,
+                    })
+                  }}
+                  style={({ pressed }) => [
+                    styles.actionChip,
+                    {
+                      backgroundColor: theme.surfaceSubtle,
+                      borderColor: theme.borderStrong,
+                    },
+                    pressed && { opacity: 0.75 },
+                  ]}
+                >
+                  <ArrowLeftRight size={12} color={theme.textPrimary} />
+                  <Text
+                    style={[
+                      styles.actionChipText,
+                      { color: theme.textPrimary },
+                    ]}
+                  >
+                    Pay Card
+                  </Text>
+                </Pressable>
+              )}
           </View>
 
           {acc.isArchived && (
@@ -751,6 +1028,20 @@ export function AccountsScreen() {
     statsByAccountId,
   ])
 
+  const historyTransactions = useMemo(() => {
+    if (!historyAccount) return []
+    return transactions
+      .filter((tx) => {
+        const involvesAccount =
+          tx.account === historyAccount._id ||
+          tx.toAccount === historyAccount._id
+        if (!involvesAccount) return false
+        if (historyFilter === "all") return true
+        return tx.type === historyFilter
+      })
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  }, [historyAccount, historyFilter, transactions])
+
   const canArchiveEditing =
     editingAccount !== null &&
     (Boolean(editingAccount.isArchived) || activeAccounts.length > 1)
@@ -792,6 +1083,25 @@ export function AccountsScreen() {
               <Eye size={18} color={theme.textPrimary} />
             )}
           </Pressable>
+
+          {onOpenTransfer && activeAccounts.length >= 2 && (
+            <GlassPill
+              onPress={() => {
+                triggerHaptic("impact")
+                onOpenTransfer()
+              }}
+              contentStyle={styles.addBtnContent}
+            >
+              <ArrowLeftRight
+                size={14}
+                color={theme.textPrimary}
+                strokeWidth={2.2}
+              />
+              <Text style={[styles.addBtnText, { color: theme.textPrimary }]}>
+                Transfer
+              </Text>
+            </GlassPill>
+          )}
 
           <GlassPill onPress={openAddModal} contentStyle={styles.addBtnContent}>
             <Plus size={14} color={theme.textPrimary} strokeWidth={2.5} />
@@ -1311,11 +1621,42 @@ export function AccountsScreen() {
                           { color: theme.textSecondary },
                         ]}
                       >
+                        Cycle Day
+                      </Text>
+                      <TextInput
+                        value={billingCycleDayText}
+                        onChangeText={(t) =>
+                          setBillingCycleDayText(t.replace(/[^0-9]/g, ""))
+                        }
+                        placeholder="15"
+                        placeholderTextColor={theme.placeholder}
+                        keyboardType="number-pad"
+                        maxLength={2}
+                        style={[
+                          styles.input,
+                          {
+                            borderColor: theme.border,
+                            backgroundColor: theme.modalSurface,
+                            color: theme.textPrimary,
+                          },
+                        ]}
+                      />
+                    </View>
+
+                    <View style={[styles.fieldGroup, styles.creditColNarrow]}>
+                      <Text
+                        style={[
+                          styles.fieldLabel,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
                         Due Day
                       </Text>
                       <TextInput
                         value={dueDayText}
-                        onChangeText={setDueDayText}
+                        onChangeText={(t) =>
+                          setDueDayText(t.replace(/[^0-9]/g, ""))
+                        }
                         placeholder="5"
                         placeholderTextColor={theme.placeholder}
                         keyboardType="number-pad"
@@ -1710,6 +2051,144 @@ export function AccountsScreen() {
             </View>
           )}
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Account Transaction History Modal */}
+      <Modal
+        visible={historyAccount !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setHistoryAccount(null)}
+      >
+        <View
+          style={[
+            styles.historyOverlay,
+            { backgroundColor: theme.modalBackdrop },
+          ]}
+        >
+          <Pressable
+            style={styles.historyDismissArea}
+            onPress={() => setHistoryAccount(null)}
+          />
+          {historyAccount && (
+            <View
+              style={[
+                styles.historySheet,
+                {
+                  backgroundColor: theme.modalSurface,
+                  borderColor: theme.borderStrong,
+                  paddingBottom: Math.max(insets.bottom + 14, 24),
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.historyHandle,
+                  { backgroundColor: theme.border },
+                ]}
+              />
+
+              <View style={styles.historyHeader}>
+                <View style={styles.historyTitleCol}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.modalTitle, { color: theme.textPrimary }]}
+                  >
+                    {historyAccount.name}
+                  </Text>
+                  <Text style={[styles.historySub, { color: theme.textMuted }]}>
+                    {ACCOUNT_TYPE_LABELS[historyAccount.type]} • Balance{" "}
+                    {isMasked
+                      ? `${symbol} •••••`
+                      : formatMoney(
+                          historyAccount.balance,
+                          historyAccount.currency,
+                          true
+                        )}
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() => setHistoryAccount(null)}
+                  hitSlop={8}
+                  style={[
+                    styles.historyCloseBtn,
+                    {
+                      backgroundColor: theme.surfaceSubtle,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                >
+                  <X size={18} color={theme.textPrimary} />
+                </Pressable>
+              </View>
+
+              <SegmentedControl<HistoryFilter>
+                compact
+                equalWidth
+                value={historyFilter}
+                onChange={(val) => {
+                  triggerHaptic("selection")
+                  setHistoryFilter(val)
+                }}
+                options={[
+                  { value: "all", label: "All" },
+                  { value: "debit", label: "Debit" },
+                  { value: "credit", label: "Credit" },
+                  { value: "transfer", label: "Transfer" },
+                ]}
+                style={styles.historyFilterBar}
+              />
+
+              <FlatList
+                data={historyTransactions}
+                keyExtractor={(item) => item._id}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.historyListContent}
+                ItemSeparatorComponent={() => (
+                  <View style={styles.historyListSep} />
+                )}
+                ListEmptyComponent={
+                  <GlassCard borderRadius={16} contentStyle={styles.emptyCard}>
+                    <Text
+                      style={[styles.emptyText, { color: theme.textMuted }]}
+                    >
+                      No matching transactions for {historyAccount.name}.
+                    </Text>
+                  </GlassCard>
+                }
+                renderItem={({ item }) => {
+                  const cat = categoryMap.get(item.category)
+                  const fromAcc = accountMap.get(item.account)
+                  const toAcc = item.toAccount
+                    ? accountMap.get(item.toAccount)
+                    : undefined
+                  return (
+                    <TransactionRow
+                      transaction={item}
+                      categoryName={
+                        cat?.name ??
+                        (item.type === "transfer"
+                          ? "Transfer"
+                          : item.type === "credit"
+                            ? "Income"
+                            : "Expense")
+                      }
+                      accountName={fromAcc?.name ?? "Account"}
+                      toAccountName={toAcc?.name}
+                      currency={historyAccount.currency}
+                      isMasked={isMasked}
+                      onPress={() => {
+                        setHistoryAccount(null)
+                        onEditTransaction?.(item)
+                      }}
+                    />
+                  )
+                }}
+              />
+            </View>
+          )}
+        </View>
       </Modal>
     </View>
   )
@@ -2201,5 +2680,79 @@ const styles = StyleSheet.create({
   saveBtnText: {
     fontSize: 14.5,
     fontWeight: "700",
+  },
+  cycleInsightsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginTop: 4,
+  },
+  dueBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 9999,
+    borderWidth: 1,
+  },
+  dueBadgeText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+  },
+  historyOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+  historyDismissArea: {
+    flex: 1,
+  },
+  historySheet: {
+    height: "78%",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    paddingTop: 12,
+    paddingHorizontal: 18,
+  },
+  historyHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 12,
+  },
+  historyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    marginBottom: 12,
+  },
+  historyTitleCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  historySub: {
+    fontSize: 12.5,
+    fontWeight: "600",
+    marginTop: 2,
+    fontVariant: ["tabular-nums"],
+  },
+  historyCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  historyFilterBar: {
+    marginBottom: 12,
+  },
+  historyListContent: {
+    paddingBottom: 16,
+  },
+  historyListSep: {
+    height: 10,
   },
 })

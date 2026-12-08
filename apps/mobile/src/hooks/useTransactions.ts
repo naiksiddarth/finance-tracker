@@ -6,6 +6,7 @@ import type { ApiEnvelope, ApiTransaction } from "@/types/api"
 export interface CreateTransactionInput {
   amount: number
   account: string
+  toAccount?: string
   type: TransactionType
   date: string
   category: string
@@ -15,6 +16,7 @@ export interface CreateTransactionInput {
 export interface UpdateTransactionInput {
   _id: string
   account?: string
+  toAccount?: string
   amount?: number
   date?: string
   category?: string

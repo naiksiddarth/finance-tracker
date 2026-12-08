@@ -12,8 +12,13 @@ import {
   TextInput,
   View,
 } from "react-native"
-import { Calendar, Plus, Trash2, X } from "lucide-react-native"
+import { Calendar, Copy, Plus, Trash2, X } from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { AccountType } from "@finance-tracker/shared/constants/account"
+import {
+  CategoryType,
+  DefaultTransferCategoryNames,
+} from "@finance-tracker/shared/constants/category"
 import { CurrencySymbols } from "@finance-tracker/shared/constants/transactions"
 import { ApiError } from "@/api/api-error"
 import { SegmentedControl } from "@/components/ui/SegmentedControl"
@@ -30,19 +35,35 @@ import type { ApiTransaction } from "@/types/api"
 import { formatMoney } from "@/utils/format"
 import { triggerHaptic } from "@/utils/haptics"
 
+export interface TransactionPreset {
+  type?: FormTxType
+  accountId?: string
+  toAccountId?: string
+  amount?: string
+  categoryId?: string
+  description?: string
+  date?: Date
+}
+
 interface TransactionSheetProps {
   visible: boolean
   editingTransaction: ApiTransaction | null
+  initialPreset?: TransactionPreset | null
+  onDuplicate?: (preset: TransactionPreset) => void
   onClose: () => void
 }
 
-type FormTxType = "expense" | "income"
+type FormTxType = "expense" | "income" | "transfer"
 
 function TransactionSheetBody({
   editingTransaction,
+  initialPreset,
+  onDuplicate,
   onClose,
 }: {
   editingTransaction: ApiTransaction | null
+  initialPreset?: TransactionPreset | null
+  onDuplicate?: (preset: TransactionPreset) => void
   onClose: () => void
 }) {
   const insets = useSafeAreaInsets()
@@ -60,22 +81,33 @@ function TransactionSheetBody({
   const isEditing = editingTransaction !== null
 
   const [txType, setTxType] = useState<FormTxType>(
-    editingTransaction?.type === "credit" ? "income" : "expense"
+    editingTransaction?.type === "credit"
+      ? "income"
+      : editingTransaction?.type === "transfer"
+        ? "transfer"
+        : (initialPreset?.type ?? "expense")
   )
   const [amountText, setAmountText] = useState(
-    editingTransaction ? String(editingTransaction.amount) : ""
+    editingTransaction
+      ? String(editingTransaction.amount)
+      : (initialPreset?.amount ?? "")
   )
   const [description, setDescription] = useState(
-    editingTransaction?.description ?? ""
+    editingTransaction?.description ?? initialPreset?.description ?? ""
   )
   const [selectedAccountId, setSelectedAccountId] = useState(
-    editingTransaction?.account ?? ""
+    editingTransaction?.account ?? initialPreset?.accountId ?? ""
+  )
+  const [selectedToAccountId, setSelectedToAccountId] = useState(
+    editingTransaction?.toAccount ?? initialPreset?.toAccountId ?? ""
   )
   const [selectedCategoryId, setSelectedCategoryId] = useState(
-    editingTransaction?.category ?? ""
+    editingTransaction?.category ?? initialPreset?.categoryId ?? ""
   )
   const [txDate, setTxDate] = useState<Date>(
-    editingTransaction ? new Date(editingTransaction.date) : new Date()
+    editingTransaction
+      ? new Date(editingTransaction.date)
+      : (initialPreset?.date ?? new Date())
   )
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -84,29 +116,80 @@ function TransactionSheetBody({
 
   const filteredCategories = useMemo(
     () =>
-      categories.filter((c) =>
-        txType === "income" ? c.type === "income" : c.type === "expense"
-      ),
+      categories.filter((c) => {
+        if (txType === "income") return c.type === CategoryType.INCOME
+        if (txType === "transfer") return c.type === CategoryType.TRANSFER
+        return c.type === CategoryType.EXPENSE
+      }),
     [categories, txType]
   )
 
   const visibleAccounts = useMemo(
     () =>
       accounts.filter(
-        (a) => !a.isArchived || a._id === editingTransaction?.account
+        (a) =>
+          !a.isArchived ||
+          a._id === editingTransaction?.account ||
+          a._id === editingTransaction?.toAccount
       ),
-    [accounts, editingTransaction?.account]
+    [accounts, editingTransaction?.account, editingTransaction?.toAccount]
   )
 
   const accountId = visibleAccounts.some((a) => a._id === selectedAccountId)
     ? selectedAccountId
     : (visibleAccounts[0]?._id ?? "")
 
-  const categoryId = filteredCategories.some(
-    (c) => c._id === selectedCategoryId
+  const fromAccount = useMemo(
+    () => visibleAccounts.find((a) => a._id === accountId),
+    [visibleAccounts, accountId]
   )
-    ? selectedCategoryId
-    : (filteredCategories[0]?._id ?? "")
+
+  const toAccountCandidates = useMemo(
+    () => visibleAccounts.filter((a) => a._id !== accountId),
+    [visibleAccounts, accountId]
+  )
+
+  const toAccountId =
+    txType === "transfer"
+      ? toAccountCandidates.some((a) => a._id === selectedToAccountId)
+        ? selectedToAccountId
+        : (toAccountCandidates[0]?._id ?? "")
+      : ""
+
+  const toAccount = useMemo(
+    () => toAccountCandidates.find((a) => a._id === toAccountId),
+    [toAccountCandidates, toAccountId]
+  )
+
+  const isCardRepayment =
+    txType === "transfer" &&
+    fromAccount !== undefined &&
+    toAccount !== undefined &&
+    fromAccount.type !== AccountType.CREDIT_CARD &&
+    toAccount.type === AccountType.CREDIT_CARD
+
+  const preferredTransferCategoryId = useMemo(() => {
+    if (txType !== "transfer") return ""
+    const targetName = isCardRepayment
+      ? DefaultTransferCategoryNames.REPAYMENT
+      : DefaultTransferCategoryNames.TRANSFER
+    const match =
+      filteredCategories.find(
+        (c) => c.name.toLowerCase() === targetName.toLowerCase()
+      ) ??
+      (isCardRepayment
+        ? filteredCategories.find((c) => c.name.toLowerCase().includes("repay"))
+        : undefined)
+    return match?._id ?? filteredCategories[0]?._id ?? ""
+  }, [filteredCategories, isCardRepayment, txType])
+
+  const categoryId =
+    selectedCategoryId &&
+    filteredCategories.some((c) => c._id === selectedCategoryId)
+      ? selectedCategoryId
+      : txType === "transfer"
+        ? preferredTransferCategoryId
+        : (filteredCategories[0]?._id ?? "")
 
   const shiftDateDays = (delta: number) => {
     setTxDate((prev) => {
@@ -127,7 +210,12 @@ function TransactionSheetBody({
     try {
       const created = await createCat.mutateAsync({
         name: trimmed,
-        type: txType === "income" ? "income" : "expense",
+        type:
+          txType === "income"
+            ? CategoryType.INCOME
+            : txType === "transfer"
+              ? CategoryType.TRANSFER
+              : CategoryType.EXPENSE,
       })
       setSelectedCategoryId(created._id)
       setAddingCat(false)
@@ -157,6 +245,27 @@ function TransactionSheetBody({
       setErrorMsg("Please select an account.")
       return
     }
+    if (txType === "transfer") {
+      if (!toAccountId) {
+        triggerHaptic("error")
+        setErrorMsg("Please add and select a destination account.")
+        return
+      }
+      if (toAccountId === accountId) {
+        triggerHaptic("error")
+        setErrorMsg("Source and destination accounts must be different.")
+        return
+      }
+      if (
+        fromAccount &&
+        toAccount &&
+        fromAccount.currency !== toAccount.currency
+      ) {
+        triggerHaptic("error")
+        setErrorMsg("Source and destination accounts must share a currency.")
+        return
+      }
+    }
     if (!categoryId) {
       triggerHaptic("error")
       setErrorMsg("Please select a category.")
@@ -169,6 +278,7 @@ function TransactionSheetBody({
           _id: editingTransaction._id,
           amount: numericAmount,
           account: accountId,
+          ...(txType === "transfer" ? { toAccount: toAccountId } : {}),
           category: categoryId,
           date: txDate.toISOString(),
           description: description.trim(),
@@ -179,13 +289,23 @@ function TransactionSheetBody({
         await createTx.mutateAsync({
           amount: numericAmount,
           account: accountId,
-          type: txType === "income" ? "credit" : "debit",
+          ...(txType === "transfer" ? { toAccount: toAccountId } : {}),
+          type:
+            txType === "income"
+              ? "credit"
+              : txType === "transfer"
+                ? "transfer"
+                : "debit",
           date: txDate.toISOString(),
           category: categoryId,
           description: description.trim() || undefined,
         })
         triggerHaptic("success")
-        showToast(`Saved ${formatMoney(numericAmount, currency, false)}`)
+        showToast(
+          txType === "transfer"
+            ? `Transferred ${formatMoney(numericAmount, fromAccount?.currency ?? currency, false)}`
+            : `Saved ${formatMoney(numericAmount, currency, false)}`
+        )
       }
       onClose()
     } catch (err) {
@@ -264,10 +384,39 @@ function TransactionSheetBody({
         </Text>
 
         <View style={styles.headerActions}>
+          {isEditing && onDuplicate && (
+            <Pressable
+              onPress={() => {
+                triggerHaptic("impact")
+                onDuplicate({
+                  type: txType,
+                  accountId,
+                  toAccountId: txType === "transfer" ? toAccountId : undefined,
+                  amount: amountText,
+                  categoryId,
+                  description: description.trim(),
+                  date: new Date(),
+                })
+                showToast("Cloned with today's date")
+              }}
+              disabled={isBusy}
+              accessibilityLabel="Duplicate transaction"
+              style={[
+                styles.iconBtn,
+                {
+                  backgroundColor: theme.surfaceSubtle,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Copy size={16} color={theme.textPrimary} />
+            </Pressable>
+          )}
           {isEditing && (
             <Pressable
               onPress={handleDelete}
               disabled={isBusy}
+              accessibilityLabel="Delete transaction"
               style={[
                 styles.iconBtn,
                 {
@@ -301,23 +450,53 @@ function TransactionSheetBody({
       >
         {!isEditing && (
           <SegmentedControl
+            equalWidth
             value={txType}
-            onChange={setTxType}
+            onChange={(nextType) => {
+              setTxType(nextType)
+              setSelectedCategoryId("")
+              setErrorMsg(null)
+            }}
             options={[
               { value: "expense", label: "Expense" },
               { value: "income", label: "Income" },
+              { value: "transfer", label: "Transfer" },
             ]}
             style={styles.typeSwitch}
           />
         )}
 
         <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-            Amount ({currency})
-          </Text>
+          <View style={styles.catLabelRow}>
+            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+              Amount ({fromAccount?.currency ?? currency})
+            </Text>
+            {isCardRepayment && toAccount && toAccount.balance < 0 && (
+              <Pressable
+                onPress={() => {
+                  triggerHaptic("selection")
+                  setAmountText(String(Math.abs(toAccount.balance)))
+                }}
+                style={[
+                  styles.addCatToggle,
+                  { backgroundColor: theme.positiveBg },
+                ]}
+              >
+                <Text style={[styles.addCatText, { color: theme.positive }]}>
+                  Pay due (
+                  {formatMoney(
+                    Math.abs(toAccount.balance),
+                    toAccount.currency,
+                    false
+                  )}
+                  )
+                </Text>
+              </Pressable>
+            )}
+          </View>
           <View style={styles.amountBox}>
             <Text style={[styles.currencyPrefix, { color: theme.textMuted }]}>
-              {symbol}
+              {CurrencySymbols[fromAccount?.currency ?? currency] ?? symbol}
             </Text>
             <TextInput
               value={amountText}
@@ -332,12 +511,20 @@ function TransactionSheetBody({
 
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-            Description / Merchant
+            {txType === "transfer"
+              ? "Note (optional)"
+              : "Description / Merchant"}
           </Text>
           <TextInput
             value={description}
             onChangeText={setDescription}
-            placeholder="e.g., Blue Tokai Coffee • UPI"
+            placeholder={
+              txType === "transfer"
+                ? isCardRepayment
+                  ? "e.g., Credit card bill settlement"
+                  : "e.g., Savings to checking transfer"
+                : "e.g., Blue Tokai Coffee • UPI"
+            }
             placeholderTextColor={theme.placeholder}
             maxLength={80}
             style={inputStyle}
@@ -346,7 +533,7 @@ function TransactionSheetBody({
 
         <View style={styles.fieldGroup}>
           <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-            Account
+            {txType === "transfer" ? "From Account" : "Account"}
           </Text>
           <View style={styles.chipGrid}>
             {visibleAccounts.map((acc) => {
@@ -354,7 +541,12 @@ function TransactionSheetBody({
               return (
                 <Pressable
                   key={acc._id}
-                  onPress={() => setSelectedAccountId(acc._id)}
+                  onPress={() => {
+                    setSelectedAccountId(acc._id)
+                    if (txType === "transfer") {
+                      setSelectedCategoryId("")
+                    }
+                  }}
                   style={[
                     styles.chip,
                     active
@@ -383,6 +575,59 @@ function TransactionSheetBody({
             })}
           </View>
         </View>
+
+        {txType === "transfer" && (
+          <View style={styles.fieldGroup}>
+            <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+              To Account
+            </Text>
+            {toAccountCandidates.length === 0 ? (
+              <Text style={[styles.errorText, { color: theme.textMuted }]}>
+                Add another account to transfer funds.
+              </Text>
+            ) : (
+              <View style={styles.chipGrid}>
+                {toAccountCandidates.map((acc) => {
+                  const active = acc._id === toAccountId
+                  return (
+                    <Pressable
+                      key={acc._id}
+                      onPress={() => {
+                        setSelectedToAccountId(acc._id)
+                        setSelectedCategoryId("")
+                      }}
+                      style={[
+                        styles.chip,
+                        active
+                          ? {
+                              backgroundColor: theme.primaryBg,
+                              borderColor: theme.primaryBg,
+                            }
+                          : {
+                              backgroundColor: theme.surfaceSubtle,
+                              borderColor: theme.border,
+                            },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          {
+                            color: active
+                              ? theme.primaryText
+                              : theme.textSecondary,
+                          },
+                        ]}
+                      >
+                        {acc.name}
+                      </Text>
+                    </Pressable>
+                  )
+                })}
+              </View>
+            )}
+          </View>
+        )}
 
         <View style={styles.fieldGroup}>
           <View style={styles.catLabelRow}>
@@ -573,6 +818,8 @@ function TransactionSheetBody({
 export function TransactionSheet({
   visible,
   editingTransaction,
+  initialPreset,
+  onDuplicate,
   onClose,
 }: TransactionSheetProps) {
   const { theme } = useLiquidTheme()
@@ -591,8 +838,10 @@ export function TransactionSheet({
         <Pressable style={styles.dismissArea} onPress={onClose} />
         {visible && (
           <TransactionSheetBody
-            key={editingTransaction?._id ?? "new"}
+            key={`${editingTransaction?._id ?? "new"}-${initialPreset?.type ?? "default"}-${initialPreset?.toAccountId ?? ""}-${initialPreset?.date?.getTime() ?? ""}`}
             editingTransaction={editingTransaction}
+            initialPreset={initialPreset}
+            onDuplicate={onDuplicate}
             onClose={onClose}
           />
         )}

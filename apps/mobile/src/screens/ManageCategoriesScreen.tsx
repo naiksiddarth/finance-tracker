@@ -95,7 +95,13 @@ export function ManageCategoriesScreen({
     triggerHaptic("impact")
     setNewName("")
     setNewDescription("")
-    setNewType(filter === "income" ? CategoryType.INCOME : CategoryType.EXPENSE)
+    setNewType(
+      filter === CategoryType.INCOME
+        ? CategoryType.INCOME
+        : filter === CategoryType.TRANSFER
+          ? CategoryType.TRANSFER
+          : CategoryType.EXPENSE
+    )
     setFormError(null)
     setAddModalOpen(true)
   }
@@ -137,6 +143,7 @@ export function ManageCategoriesScreen({
   const renderCategoryCard = (cat: Category, index: number) => {
     const visual = getCategoryVisual(cat.name, cat.type, index, theme.isDark)
     const isIncome = cat.type === CategoryType.INCOME
+    const isTransfer = cat.type === CategoryType.TRANSFER
 
     return (
       <GlassCard borderRadius={18} contentStyle={styles.cardContent}>
@@ -176,11 +183,15 @@ export function ManageCategoriesScreen({
                 style={[
                   styles.badgeText,
                   {
-                    color: isIncome ? theme.positive : theme.textSecondary,
+                    color: isIncome
+                      ? theme.positive
+                      : isTransfer
+                        ? theme.textPrimary
+                        : theme.textSecondary,
                   },
                 ]}
               >
-                {isIncome ? "Income" : "Expense"}
+                {isIncome ? "Income" : isTransfer ? "Transfer" : "Expense"}
               </Text>
             </View>
 
@@ -311,6 +322,7 @@ export function ManageCategoriesScreen({
           { value: "all", label: "All" },
           { value: CategoryType.EXPENSE, label: "Expense" },
           { value: CategoryType.INCOME, label: "Income" },
+          { value: CategoryType.TRANSFER, label: "Transfer" },
         ]}
         style={styles.filterBar}
       />
@@ -389,6 +401,7 @@ export function ManageCategoriesScreen({
                 options={[
                   { value: CategoryType.EXPENSE, label: "Expense" },
                   { value: CategoryType.INCOME, label: "Income" },
+                  { value: CategoryType.TRANSFER, label: "Transfer" },
                 ]}
               />
 

@@ -4,7 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { StatusBar } from "expo-status-bar"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context"
-import { TransactionSheet } from "@/components/TransactionSheet"
+import {
+  TransactionSheet,
+  type TransactionPreset,
+} from "@/components/TransactionSheet"
 import {
   FloatingNavDock,
   type TabRoute,
@@ -46,6 +49,7 @@ function AppShell() {
   }>({ open: false })
   const [sheetVisible, setSheetVisible] = useState(false)
   const [editingTx, setEditingTx] = useState<ApiTransaction | null>(null)
+  const [txPreset, setTxPreset] = useState<TransactionPreset | null>(null)
 
   return (
     <View style={styles.flex}>
@@ -71,6 +75,7 @@ function AppShell() {
                 <HomeScreen
                   onEditTransaction={(tx) => {
                     setEditingTx(tx)
+                    setTxPreset(null)
                     setSheetVisible(true)
                   }}
                   onOpenBudgets={(monthKey) =>
@@ -78,7 +83,24 @@ function AppShell() {
                   }
                 />
               )}
-              {activeTab === "accounts" && <AccountsScreen />}
+              {activeTab === "accounts" && (
+                <AccountsScreen
+                  onOpenTransfer={(preset) => {
+                    setEditingTx(null)
+                    setTxPreset({
+                      type: "transfer",
+                      accountId: preset?.accountId,
+                      toAccountId: preset?.toAccountId,
+                    })
+                    setSheetVisible(true)
+                  }}
+                  onEditTransaction={(tx) => {
+                    setEditingTx(tx)
+                    setTxPreset(null)
+                    setSheetVisible(true)
+                  }}
+                />
+              )}
               {activeTab === "split" && <SplitScreen />}
               {activeTab === "settings" &&
                 (settingsSubView === "profile" ? (
@@ -111,6 +133,7 @@ function AppShell() {
                   }}
                   onPressAdd={() => {
                     setEditingTx(null)
+                    setTxPreset(null)
                     setSheetVisible(true)
                   }}
                 />
@@ -121,9 +144,15 @@ function AppShell() {
           <TransactionSheet
             visible={sheetVisible}
             editingTransaction={editingTx}
+            initialPreset={txPreset}
+            onDuplicate={(preset) => {
+              setEditingTx(null)
+              setTxPreset(preset)
+            }}
             onClose={() => {
               setSheetVisible(false)
               setEditingTx(null)
+              setTxPreset(null)
             }}
           />
         </View>

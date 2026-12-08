@@ -78,6 +78,7 @@ export interface ApiTransaction {
   _id: string
   user: string
   account: string
+  toAccount?: string
   amount: number
   type: TransactionType
   category: string

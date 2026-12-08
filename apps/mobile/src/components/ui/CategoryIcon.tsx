@@ -1,5 +1,6 @@
 import React from "react"
 import {
+  ArrowLeftRight,
   Car,
   Gamepad2,
   GraduationCap,
@@ -46,6 +47,8 @@ export function CategoryIcon({
       return <GraduationCap size={size} color={color} />
     case "wallet":
       return <Wallet size={size} color={color} />
+    case "arrow-left-right":
+      return <ArrowLeftRight size={size} color={color} />
     case "tag":
     default:
       return <Tag size={size} color={color} />
