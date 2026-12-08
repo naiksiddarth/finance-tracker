@@ -8,6 +8,7 @@ import { metricsRouter } from "./routes/metrics.route.ts"
 import { userRouter } from "./routes/user.route.ts"
 import { categoryRouter } from "./routes/category.route.ts"
 import { accountRouter } from "./routes/account.route.ts"
+import { budgetRouter } from "./routes/budget.route.ts"
 
 import { handleError } from "./middlewares/error.middleware.ts"
 import { artificialDelay } from "./middlewares/artificial-delay.middleware.ts"
@@ -40,6 +41,7 @@ app.use("/api/metrics", metricsRouter)
 app.use("/api/user", userRouter)
 app.use("/api/category", categoryRouter)
 app.use("/api/account", accountRouter)
+app.use("/api/budget", budgetRouter)
 
 app.use(handleError)
 

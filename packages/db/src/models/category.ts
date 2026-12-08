@@ -1,5 +1,9 @@
 import mongoose from "mongoose"
 import { categoryTypeValues } from "@finance-tracker/shared/constants/category"
+import {
+  BudgetBucketValues,
+  type BudgetBucket,
+} from "@finance-tracker/shared/constants/budget"
 
 export interface ICategory {
   _id: mongoose.Types.ObjectId
@@ -8,6 +12,7 @@ export interface ICategory {
   isDefault: boolean
   description?: string
   type: string
+  bucket?: BudgetBucket
   createdAt: Date
   updatedAt: Date
 }
@@ -34,6 +39,10 @@ export const CategorySchema = new mongoose.Schema<ICategory>(
       type: String,
       enum: categoryTypeValues,
       required: true,
+    },
+    bucket: {
+      type: String,
+      enum: BudgetBucketValues,
     },
   },
   { timestamps: true }

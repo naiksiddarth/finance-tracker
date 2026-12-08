@@ -27,13 +27,14 @@ const getCategories = asyncHandler(async (req, res) => {
 
 const createCategory = asyncHandler(async (req, res) => {
   const userId = req.user?._id
-  const { name, description, type } = req.body
+  const { name, description, type, bucket } = req.body
 
   const category = await Category.create({
     userId: userId,
     name,
     description,
     type,
+    ...(bucket ? { bucket } : {}),
   })
 
   return res.json(
