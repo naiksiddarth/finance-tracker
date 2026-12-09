@@ -23,7 +23,6 @@ import {
   Landmark,
   Pencil,
   Plus,
-  SlidersHorizontal,
   Wallet,
   X,
 } from "lucide-react-native"
@@ -238,19 +237,13 @@ export function AccountsScreen({
   const [editingAccount, setEditingAccount] = useState<Account | null>(null)
   const [accountName, setAccountName] = useState("")
   const [accountType, setAccountType] = useState<AccountType>(AccountType.BANK)
+  const [balanceMode, setBalanceMode] = useState<BalanceMode>("opening")
   const [initialBalanceText, setInitialBalanceText] = useState("0")
   const [issuer, setIssuer] = useState("")
   const [creditLimitText, setCreditLimitText] = useState("")
   const [billingCycleDayText, setBillingCycleDayText] = useState("")
   const [dueDayText, setDueDayText] = useState("")
   const [accountFormError, setAccountFormError] = useState<string | null>(null)
-
-  // Set Initial Balance modal state
-  const [initialModalAccount, setInitialModalAccount] =
-    useState<Account | null>(null)
-  const [balanceMode, setBalanceMode] = useState<BalanceMode>("opening")
-  const [balanceInputText, setBalanceInputText] = useState("0")
-  const [balanceFormError, setBalanceFormError] = useState<string | null>(null)
 
   const statsByAccountId = useMemo(() => {
     const map = new Map<string, { activityDelta: number; txCount: number }>()
@@ -355,6 +348,7 @@ export function AccountsScreen({
     setEditingAccount(null)
     setAccountName("")
     setAccountType(filter === "all" ? AccountType.BANK : filter)
+    setBalanceMode("opening")
     setInitialBalanceText("0")
     setIssuer("")
     setCreditLimitText("")
@@ -368,6 +362,7 @@ export function AccountsScreen({
     setEditingAccount(acc)
     setAccountName(acc.name)
     setAccountType(acc.type)
+    setBalanceMode("opening")
     setInitialBalanceText(String(getInitialValue(acc)))
     setIssuer(acc.creditCardDetails?.issuer ?? "")
     setCreditLimitText(
@@ -395,69 +390,20 @@ export function AccountsScreen({
     setEditingAccount(null)
   }
 
-  const openInitialBalanceModal = (acc: Account) => {
-    setInitialModalAccount(acc)
-    setBalanceMode("opening")
-    setBalanceInputText(String(getInitialValue(acc)))
-    setBalanceFormError(null)
-  }
-
-  const closeInitialBalanceModal = () => {
-    if (updateAccount.isPending) return
-    setInitialModalAccount(null)
-    setBalanceFormError(null)
-  }
-
   const handleBalanceModeChange = (nextMode: BalanceMode) => {
-    if (!initialModalAccount || nextMode === balanceMode) return
-    const currentInitial = getInitialValue(initialModalAccount)
-    const activityFromBalance = initialModalAccount.balance - currentInitial
-    const parsed = Number(balanceInputText)
+    if (!editingAccount || nextMode === balanceMode) return
+    const currentInitial = getInitialValue(editingAccount)
+    const activityFromBalance = editingAccount.balance - currentInitial
+    const parsed = Number(initialBalanceText)
     const numericVal = Number.isFinite(parsed) ? parsed : 0
 
     if (nextMode === "reconcile") {
-      setBalanceInputText(String(numericVal + activityFromBalance))
+      setInitialBalanceText(String(numericVal + activityFromBalance))
     } else {
-      setBalanceInputText(String(numericVal - activityFromBalance))
+      setInitialBalanceText(String(numericVal - activityFromBalance))
     }
     setBalanceMode(nextMode)
-    setBalanceFormError(null)
-  }
-
-  const handleSaveInitialBalance = async () => {
-    if (!initialModalAccount) return
-    const parsed = Number(balanceInputText)
-    if (!Number.isFinite(parsed)) {
-      triggerHaptic("error")
-      setBalanceFormError("Enter a valid numeric balance.")
-      return
-    }
-
-    const currentInitial = getInitialValue(initialModalAccount)
-    const activityFromBalance = initialModalAccount.balance - currentInitial
-    const nextInitial =
-      balanceMode === "reconcile" ? parsed - activityFromBalance : parsed
-
-    setBalanceFormError(null)
-    try {
-      await updateAccount.mutateAsync({
-        accountId: initialModalAccount._id,
-        initialBalance: nextInitial,
-      })
-      const savedName = initialModalAccount.name
-      setInitialModalAccount(null)
-      triggerHaptic("success")
-      showToast(
-        `Initial balance for "${savedName}" set to ${formatMoney(nextInitial, initialModalAccount.currency, false)}`
-      )
-    } catch (err) {
-      triggerHaptic("error")
-      setBalanceFormError(
-        err instanceof ApiError
-          ? err.getFriendlyMessage()
-          : "Could not update initial balance."
-      )
-    }
+    setAccountFormError(null)
   }
 
   const handleSaveAccount = async () => {
@@ -524,11 +470,18 @@ export function AccountsScreen({
 
     try {
       if (editingAccount) {
+        const currentInitial = getInitialValue(editingAccount)
+        const activityFromBalance = editingAccount.balance - currentInitial
+        const nextInitialBalance =
+          balanceMode === "reconcile"
+            ? parsedInitial - activityFromBalance
+            : parsedInitial
+
         await updateAccount.mutateAsync({
           accountId: editingAccount._id,
           name: trimmedName,
           type: accountType,
-          initialBalance: parsedInitial,
+          initialBalance: nextInitialBalance,
           ...(creditCardDetails && Object.keys(creditCardDetails).length > 0
             ? { creditCardDetails }
             : {}),
@@ -878,23 +831,6 @@ export function AccountsScreen({
         <View style={[styles.actionsStrip, { borderTopColor: theme.border }]}>
           <View style={styles.actionBtnGroup}>
             <Pressable
-              onPress={() => openInitialBalanceModal(acc)}
-              style={({ pressed }) => [
-                styles.actionChip,
-                {
-                  backgroundColor: theme.positiveBg,
-                  borderColor: theme.positiveBorder,
-                },
-                pressed && { opacity: 0.75 },
-              ]}
-            >
-              <SlidersHorizontal size={12} color={theme.positive} />
-              <Text style={[styles.actionChipText, { color: theme.positive }]}>
-                Set Initial Balance
-              </Text>
-            </Pressable>
-
-            <Pressable
               onPress={() => openEditModal(acc)}
               style={({ pressed }) => [
                 styles.actionChip,
@@ -988,45 +924,21 @@ export function AccountsScreen({
     )
   }
 
-  // Live previews for modals
+  // Live preview for edit modal
   const editingPreview = useMemo(() => {
     if (!editingAccount) return null
     const currentInitial = getInitialValue(editingAccount)
     const activityFromBalance = editingAccount.balance - currentInitial
     const parsed = Number(initialBalanceText)
-    const nextInitial = Number.isFinite(parsed) ? parsed : currentInitial
-    const nextCurrent = editingAccount.balance + (nextInitial - currentInitial)
-    return { nextInitial, activityFromBalance, nextCurrent }
-  }, [editingAccount, getInitialValue, initialBalanceText])
-
-  const initialModalPreview = useMemo(() => {
-    if (!initialModalAccount) return null
-    const currentInitial = getInitialValue(initialModalAccount)
-    const activityFromBalance = initialModalAccount.balance - currentInitial
-    const txCount = statsByAccountId.get(initialModalAccount._id)?.txCount ?? 0
-    const parsed = Number(balanceInputText)
-    const entered = Number.isFinite(parsed) ? parsed : 0
-
+    const entered = Number.isFinite(parsed) ? parsed : currentInitial
     const nextInitial =
       balanceMode === "reconcile" ? entered - activityFromBalance : entered
     const nextCurrent =
       balanceMode === "reconcile"
         ? entered
-        : initialModalAccount.balance + (entered - currentInitial)
-
-    return {
-      nextInitial,
-      activityFromBalance,
-      nextCurrent,
-      txCount,
-    }
-  }, [
-    balanceInputText,
-    balanceMode,
-    getInitialValue,
-    initialModalAccount,
-    statsByAccountId,
-  ])
+        : editingAccount.balance + (entered - currentInitial)
+    return { nextInitial, activityFromBalance, nextCurrent }
+  }, [balanceMode, editingAccount, getInitialValue, initialBalanceText])
 
   const historyTransactions = useMemo(() => {
     if (!historyAccount) return []
@@ -1459,14 +1371,29 @@ export function AccountsScreen({
                 </View>
               </View>
 
-              {/* Initial Balance Input */}
+              {/* Initial / Reconcile Balance Input */}
               <View style={styles.fieldGroup}>
+                {editingAccount && (
+                  <SegmentedControl<BalanceMode>
+                    compact
+                    equalWidth
+                    value={balanceMode}
+                    onChange={handleBalanceModeChange}
+                    options={[
+                      { value: "opening", label: "Opening Balance" },
+                      { value: "reconcile", label: "Match Current" },
+                    ]}
+                  />
+                )}
+
                 <Text
                   style={[styles.fieldLabel, { color: theme.textSecondary }]}
                 >
-                  {accountType === AccountType.CREDIT_CARD
-                    ? `Initial Balance (${currency}, negative = owed)`
-                    : `Initial Balance (${currency})`}
+                  {editingAccount && balanceMode === "reconcile"
+                    ? `Actual Current Balance (${editingAccount.currency})`
+                    : accountType === AccountType.CREDIT_CARD
+                      ? `Initial Balance (${editingAccount?.currency ?? currency}, negative = owed)`
+                      : `Initial Balance (${editingAccount?.currency ?? currency})`}
                 </Text>
 
                 <View style={styles.amountInputRow}>
@@ -1774,282 +1701,6 @@ export function AccountsScreen({
               </View>
             </ScrollView>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      {/* Set Initial Balance Modal */}
-      <Modal
-        visible={initialModalAccount !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={closeInitialBalanceModal}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={[
-            styles.modalBackdrop,
-            { backgroundColor: theme.modalBackdrop },
-          ]}
-        >
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={closeInitialBalanceModal}
-          />
-          {initialModalAccount && (
-            <View
-              style={[
-                styles.modalCard,
-                {
-                  backgroundColor: theme.modalSurface,
-                  borderColor: theme.borderStrong,
-                },
-              ]}
-            >
-              <View style={styles.modalInner}>
-                <View style={styles.modalHeader}>
-                  <View>
-                    <Text
-                      style={[styles.modalTitle, { color: theme.textPrimary }]}
-                    >
-                      Set Initial Balance
-                    </Text>
-                    <Text
-                      style={[styles.modalSubtitle, { color: theme.textMuted }]}
-                    >
-                      {initialModalAccount.name} •{" "}
-                      {ACCOUNT_TYPE_LABELS[initialModalAccount.type]}
-                    </Text>
-                  </View>
-                  <Pressable onPress={closeInitialBalanceModal} hitSlop={8}>
-                    <X size={18} color={theme.textPrimary} />
-                  </Pressable>
-                </View>
-
-                <SegmentedControl<BalanceMode>
-                  compact
-                  equalWidth
-                  value={balanceMode}
-                  onChange={handleBalanceModeChange}
-                  options={[
-                    { value: "opening", label: "Opening Balance" },
-                    { value: "reconcile", label: "Match Current" },
-                  ]}
-                />
-
-                <View style={styles.fieldGroup}>
-                  <Text
-                    style={[styles.fieldLabel, { color: theme.textSecondary }]}
-                  >
-                    {balanceMode === "opening"
-                      ? `Opening Balance (${initialModalAccount.currency})`
-                      : `Actual Current Balance (${initialModalAccount.currency})`}
-                  </Text>
-
-                  <View style={styles.amountInputRow}>
-                    <View style={styles.amountBox}>
-                      <Text
-                        style={[
-                          styles.currencyPrefix,
-                          { color: theme.textMuted },
-                        ]}
-                      >
-                        {CurrencySymbols[initialModalAccount.currency] ?? "₹"}
-                      </Text>
-                      <TextInput
-                        value={balanceInputText}
-                        onChangeText={(text) => {
-                          setBalanceInputText(text)
-                          if (balanceFormError) setBalanceFormError(null)
-                        }}
-                        placeholder="0.00"
-                        placeholderTextColor={theme.placeholder}
-                        keyboardType="numbers-and-punctuation"
-                        returnKeyType="done"
-                        onSubmitEditing={() => void handleSaveInitialBalance()}
-                        style={[
-                          styles.input,
-                          styles.amountInput,
-                          {
-                            borderColor: theme.border,
-                            backgroundColor: theme.surfaceSubtle,
-                            color: theme.textPrimary,
-                          },
-                        ]}
-                      />
-                    </View>
-
-                    <Pressable
-                      onPress={() =>
-                        setBalanceInputText((prev) => toggleNumericSign(prev))
-                      }
-                      style={[
-                        styles.signBtn,
-                        {
-                          borderColor: theme.border,
-                          backgroundColor: theme.surfaceSubtle,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.signBtnText,
-                          { color: theme.textSecondary },
-                        ]}
-                      >
-                        +/-
-                      </Text>
-                    </Pressable>
-                  </View>
-
-                  {balanceMode === "opening" && (
-                    <View style={styles.chipRow}>
-                      {QUICK_INITIAL_AMOUNTS.map((amt) => (
-                        <Pressable
-                          key={amt}
-                          onPress={() => {
-                            setBalanceInputText(String(amt))
-                            if (balanceFormError) setBalanceFormError(null)
-                          }}
-                          style={[
-                            styles.quickChip,
-                            {
-                              backgroundColor: theme.surfaceSubtle,
-                              borderColor: theme.border,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.quickChipText,
-                              { color: theme.textSecondary },
-                            ]}
-                          >
-                            {formatMoney(
-                              amt,
-                              initialModalAccount.currency,
-                              false
-                            )}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  )}
-                </View>
-
-                {initialModalPreview && (
-                  <View
-                    style={[
-                      styles.previewBox,
-                      {
-                        backgroundColor: theme.surfaceSubtle,
-                        borderColor: theme.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.previewText,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
-                      Opening balance:{" "}
-                      <Text
-                        style={[
-                          styles.previewBold,
-                          { color: theme.textPrimary },
-                        ]}
-                      >
-                        {formatMoney(
-                          initialModalPreview.nextInitial,
-                          initialModalAccount.currency,
-                          true
-                        )}
-                      </Text>
-                    </Text>
-                    <Text
-                      style={[
-                        styles.previewText,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
-                      Linked activity ({initialModalPreview.txCount} txns):{" "}
-                      <Text
-                        style={[
-                          styles.previewBold,
-                          { color: theme.textPrimary },
-                        ]}
-                      >
-                        {initialModalPreview.activityFromBalance >= 0
-                          ? "+"
-                          : "-"}
-                        {formatMoney(
-                          Math.abs(initialModalPreview.activityFromBalance),
-                          initialModalAccount.currency,
-                          true
-                        )}
-                      </Text>
-                    </Text>
-                    <Text
-                      style={[
-                        styles.previewText,
-                        { color: theme.textSecondary },
-                      ]}
-                    >
-                      Resulting current balance:{" "}
-                      <Text
-                        style={[
-                          styles.previewBold,
-                          { color: theme.textPrimary },
-                        ]}
-                      >
-                        {formatMoney(
-                          initialModalPreview.nextCurrent,
-                          initialModalAccount.currency,
-                          true
-                        )}
-                      </Text>
-                    </Text>
-                  </View>
-                )}
-
-                {balanceFormError && (
-                  <View
-                    style={[
-                      styles.errorBox,
-                      {
-                        backgroundColor: theme.negativeBg,
-                        borderColor: theme.negativeBorder,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.errorText, { color: theme.negative }]}>
-                      {balanceFormError}
-                    </Text>
-                  </View>
-                )}
-
-                <Pressable
-                  onPress={() => void handleSaveInitialBalance()}
-                  disabled={updateAccount.isPending}
-                  style={({ pressed }) => [
-                    styles.saveBtnFull,
-                    { backgroundColor: theme.primaryBg },
-                    pressed && { transform: [{ scale: 0.98 }] },
-                  ]}
-                >
-                  {updateAccount.isPending ? (
-                    <ActivityIndicator color={theme.primaryText} />
-                  ) : (
-                    <Text
-                      style={[styles.saveBtnText, { color: theme.primaryText }]}
-                    >
-                      Update Initial Balance
-                    </Text>
-                  )}
-                </Pressable>
-              </View>
-            </View>
-          )}
         </KeyboardAvoidingView>
       </Modal>
 
